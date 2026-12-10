@@ -52,17 +52,28 @@ extension, the byte limit) before sending anything. The backend's gate still run
 **Why.** The backend can refuse only after reading the fields, and a refusal mid-upload wastes the
 transfer. Mirroring the gate keeps refusals instant and clear.
 
-## D6. HTTP uploads stream through; idempotency per link
+## D6. HTTP uploads stream through by default; spooling is an opt-in
 
-**Decision.** Over HTTP the uploaded body is wrapped into the multipart submission as it arrives,
-never stored. The Idempotency-Key is derived from the upload id, the file name and the request.
-A lost reply is settled by `check_upload` using the streamed SHA-256.
+**Decision.** By default, over HTTP the uploaded body is wrapped into the multipart submission as it
+arrives, never stored. The Idempotency-Key is derived from the upload id, the file name and the
+request. A lost reply is settled by `check_upload` using the streamed SHA-256.
 
-**Why.** mx-tts-mcp ADR-0004: nothing user-supplied rests on the MCP host, and memory stays bounded
-(tested with 48 MiB at under 16 MiB peak). **Cost.** The hash isn't known before submitting, so a
-second link with a second upload of the same file makes a second job. Options for formal planning:
-spool to a temporary file first (disk on the MCP host, double transfer time), or a backend lookup
-by hash the browser page could call after hashing client-side.
+With `MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS=true` (added after the baseline, at the owner's request)
+the body is first written to a private temporary file and hashed, and is then found or submitted
+exactly like a local file over stdio: the reuse scan, the key from the bytes' SHA-256 and the
+request, resends from the file, and `resubmit` from the link's request. The file is deleted when
+the request ends.
+
+**Why.** Streaming follows mx-tts-mcp ADR-0004: nothing user-supplied rests on the MCP host, and
+memory stays bounded (tested with 48 MiB at under 16 MiB peak). Its cost is that the hash isn't
+known before submitting, so a second link with a second upload of the same file makes a second
+job. Spooling removes that cost, and also lets a known file be recognised without sending it to the
+backend again and a failure before the backend is reached leave the name open on the link. Its own
+costs are disk on the MCP host (up to the backend's byte limit per upload in flight, at most one per
+open link), user media at rest there for the length of a request, and the time to write the file
+before the backend sees the first byte. Hence a setting, off by default, for operators who want
+convergence across links. A backend lookup by hash, which a browser could call after hashing
+client-side, would give the same without the disk (backend change request 3).
 
 ## D7. Bounded transcript pieces with strict cursors
 

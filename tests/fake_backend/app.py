@@ -293,7 +293,7 @@ class FakeBackend:
             self.advance(job["id"], *target, detail=detail)
 
     def _build_transcript(self, job: dict[str, Any], count: int) -> None:
-        segments = []
+        segments: list[dict[str, Any]] = []
         text = ""
         for i in range(count):
             piece = self.segment_text.format(i=i + 1) + "."

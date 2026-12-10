@@ -72,9 +72,11 @@ arrived. So, over stdio:
    no answer, up to three attempts.
 5. Wait up to `wait_s` for the result.
 
-Over HTTP, the bytes come from the user's upload and stream straight through, so the key is derived
-from the link, the file name and the request instead, and `check_upload` settles a lost reply by the
-streamed hash.
+Over HTTP, by default, the bytes come from the user's upload and stream straight through, so the
+key is derived from the link, the file name and the request instead, and `check_upload` settles a
+lost reply by the streamed hash. With `MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS=true` the upload is first
+saved to a private temporary file and hashed, and then follows steps 3 to 4 exactly as a local
+file does (`tasks/transcribe.py::find_or_submit`), so the same file through any link is one job.
 
 ## Bounded output
 
@@ -108,7 +110,8 @@ Each control is enforced in this server's code and pinned by at least one test.
 | stdio writes only under the output folder, never replacing a file without `overwrite` | `files/paths.py::resolve_output`, `backend/transfer.py` | `test_config_paths_refs.py::test_output_names_stay_inside_output_dir`; `test_tools.py::test_save_an_artifact_and_refuse_to_overwrite`, `test_save_as_stays_in_the_output_folder` |
 | A download is kept only if its size and SHA-256 match the backend's listing | `backend/transfer.py::download_to` | `test_tools.py::test_a_corrupt_download_is_not_kept` |
 | Upload links: bound names, single use, expiry, per-client and total caps, other clients can't read results | `files/links.py` | `test_links_and_tokens.py::test_upload_links_expire_get_used_up_and_keep_results`, `test_upload_link_caps`; `test_http.py::test_a_file_through_an_upload_link`, `test_an_expired_link_takes_nothing`, `test_another_clients_upload_is_invisible` |
-| Upload size limit by Content-Length and by counting streamed bytes; memory stays bounded | `files/transfer_routes.py`, `backend/transfer.py` | `test_http.py::test_uploads_stop_at_the_backends_limit`, `test_a_large_upload_streams_in_bounded_memory` |
+| Upload size limit by Content-Length and by counting streamed bytes; memory stays bounded | `files/transfer_routes.py`, `backend/transfer.py` | `test_http.py::test_uploads_stop_at_the_backends_limit`, `test_a_large_upload_streams_in_bounded_memory`; `test_spool.py::test_spooled_uploads_stop_at_the_limit_and_keep_the_name`, `test_a_large_spooled_upload_stays_in_bounded_memory` |
+| Spooled uploads (off by default): files created 0600 with `O_EXCL`, deleted when the request ends or fails, never named in logs; a missing spool folder fails start-up | `files/transfer_routes.py::spool_body`, `server.py::validate_configuration` | `test_spool.py::test_spool_files_are_private_and_removed_on_failure`, `test_the_same_file_through_two_links_is_one_job`, `test_a_missing_spool_dir_refuses_start_up`, `test_spooling_is_off_by_default` |
 | Unsafe upload names refused | `files/links.py::check_upload_name`, `tasks/discovery.py::check_media_name` | `test_links_and_tokens.py::test_plain_names_only`; `test_http.py::test_unsafe_or_unsupported_names_are_refused` |
 | Link tokens kept only as hashes, in memory | `files/links.py` | `test_links_and_tokens.py::test_tokens_are_never_kept_in_clear` |
 | Download links expire and are bound to their file name; Range passes through | `files/links.py`, `files/transfer_routes.py` | `test_links_and_tokens.py::test_download_links_expire`; `test_http.py::test_downloads_through_links`, `test_an_expired_link_takes_nothing` |

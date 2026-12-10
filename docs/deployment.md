@@ -76,7 +76,9 @@ Server settings (`MCP_*` come from mcp-service-kit):
 | `CONNECT_TIMEOUT_S` | 10 | Backend connect timeout |
 | `REQUEST_TIMEOUT_S` | 30 | Backend request deadline |
 | `TRANSFER_IDLE_TIMEOUT_S` | 120 | Idle timeout for uploads, downloads and SSE |
-| `REUSE_SCAN_LIMIT` | 200 | stdio: how many recent jobs are scanned for an identical one before uploading (0 to 200; 0 relies on the backend's replay alone) |
+| `REUSE_SCAN_LIMIT` | 200 | stdio and spooled uploads: how many recent jobs are scanned for an identical one before uploading (0 to 200; 0 relies on the backend's replay alone) |
+| `SPOOL_UPLOADS` | `false` | HTTP: save each upload to a private temporary file and hash it before submitting, so the same file through any link is one job (see [tools.md](tools.md#files-over-http)). Needs free disk for the uploads in flight: up to the backend's byte limit each, at most one per open link (`LINKS_TOTAL`) |
+| `SPOOL_DIR` | system temporary folder | HTTP with spooling: an existing folder for those files; start-up fails if it isn't writable. Files are 0600 and deleted when each upload ends |
 
 ## The token file
 

@@ -18,7 +18,7 @@ import tracemalloc
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -70,7 +70,7 @@ def http_config(
     port: int,
     *,
     auth: bool = True,
-    discovery: str = "eager",
+    discovery: Literal["dynamic", "eager"] = "eager",
     **mxt: Any,
 ) -> AppConfig:
     mxt.setdefault("tokens_file", tmp_path / "tokens.json" if auth else None)

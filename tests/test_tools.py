@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from fastmcp import Client
+from mcp_types import ToolAnnotations
 from pydantic import SecretStr
 
 from mx_transcription_mcp.service import MxtMCPService
@@ -29,21 +30,28 @@ def job_id(ref: str) -> str:
 # -- Catalog --------------------------------------------------------------------------------
 
 
+def annotations_of(tool: Any) -> ToolAnnotations:
+    assert tool.annotations is not None, tool.name
+    annotations: ToolAnnotations = tool.annotations
+    return annotations
+
+
 async def test_the_stdio_catalog_and_its_annotations(client: Client[Any]) -> None:
     tools = {tool.name: tool for tool in await client.list_tools()}
     assert set(tools) == READ_TOOLS | {"transcribe_media", "get_artifact", "cancel_transcription"}
+    notes = {name: annotations_of(tool) for name, tool in tools.items()}
     for name in READ_TOOLS:
-        assert tools[name].annotations.read_only_hint is True, name
-    write = tools["transcribe_media"].annotations
+        assert notes[name].read_only_hint is True, name
+    write = notes["transcribe_media"]
     assert (write.read_only_hint, write.destructive_hint, write.idempotent_hint) == (
         False,
         False,
         True,
     )
-    assert tools["get_artifact"].annotations.read_only_hint is False  # it writes a local file
-    assert tools["cancel_transcription"].annotations.destructive_hint is True
+    assert notes["get_artifact"].read_only_hint is False  # it writes a local file
+    assert notes["cancel_transcription"].destructive_hint is True
     for tool in tools.values():
-        assert tool.annotations.open_world_hint is False
+        assert annotations_of(tool).open_world_hint is False
         assert tool.description and len(tool.description) < 1200
 
 
@@ -171,10 +179,7 @@ async def test_persistent_backend_failure_says_to_call_again(
 ) -> None:
     import mx_transcription_mcp.tasks.transcribe as transcribe
 
-    async def no_sleep(_: float) -> None:
-        return None
-
-    monkeypatch.setattr(transcribe.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(transcribe, "BACKOFF_S", (0.0, 0.0))  # no waits between the resends
     fake.drop_before_store = 5
     path = write_file("talk.mp3", fake_audio(2))
     text = await call_error(client, "transcribe_media", path=str(path))

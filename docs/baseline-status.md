@@ -67,14 +67,16 @@ Details: [tools.md](tools.md).
 
 ## Tests executed
 
-All commands were run on 2026-12-10 in this repository with Python 3.12.15.
+All commands were run on 2026-12-10 in this repository with Python 3.12.15, after the follow-up
+changes below, and again in a separate environment with Python 3.13.17 (the CI matrix), with the
+same results.
 
 | Command | Result |
 |---|---|
-| `uv run pytest -q` | **260 passed** in about 30 s, none skipped |
+| `uv run pytest -q` | **271 passed** in about 33 s, none skipped |
 | `uv run ruff check` | All checks passed |
-| `uv run ruff format --check` | 74 files already formatted |
-| `uv run mypy` (strict, `src/`) | No issues in 48 source files |
+| `uv run ruff format --check` | 76 files already formatted |
+| `uv run mypy` (strict: `src/`, `tests/`, `docs/demos/`) | No issues in 65 source files |
 
 | File | Tests | Covers |
 |---|---|---|
@@ -83,6 +85,7 @@ All commands were run on 2026-12-10 in this repository with Python 3.12.15.
 | `test_sse.py` | 7 | Under uvicorn: SSE to completion with progress notifications; the wait bound; polling fallback on a broken stream; deletion while waiting; failure next actions; cancel with a wait; the `wait_s` cap |
 | `test_backend_client.py` | 40 | Key in the Authorization header only; read retries (at most two); writes resent only when never connected; one attempt per submission; every backend code's category; every documented code mapped; off-contract and HTML replies; missing routes; scrubbing; the admin key only on the patch |
 | `test_http.py` | 42 | Start-up refusals; wrong, missing and revoked tokens; scopes direct and through dynamic `call_tool` and search; `--no-auth`; Host and Origin; upload links (binding, single use, several files, names, expiry, other clients, limits by length and by counting, empty bodies, backend refusals, lost-reply settlement, a 48 MiB upload under a 16 MiB memory peak); download links with Range; every tool over HTTP; no secrets in replies or logs |
+| `test_spool.py` | 11 | Spooled uploads: the same file through two links is one job sent once; without the scan the key still converges; a lost reply resent from the file; a never-answered upload settled by `check_upload` and found by a new link; failed jobs returned unless `resubmit`; the limit while spooling keeps the name open; empty bodies; a 48 MiB upload under a 16 MiB peak; spool files 0600 and removed on success and failure; start-up refusal for a missing folder; off by default |
 | `test_http_process.py` | 2 | The real server process: loopback bind, curl upload and download, access log off; a refused start exits non-zero |
 | `test_guards.py` | 8 | Import guard (and that it catches a stand-in); no heavy dependency declared; secrets and transcript text out of replies and logs; stdout carries only MCP over stdio |
 | `test_tool_discovery.py` | 12 | Dynamic discovery: the advertised interface, guidance, search finds each task's tool, proxied calls equal direct ones, reserved names |
@@ -122,7 +125,8 @@ Observed on the real backend, and handled correctly by the server:
   202 with `cancel_requested: true`, but the job then ran through preparing and transcribing and
   completed (about 15 s for an 8.5-minute file), in both the demo and a direct API probe. A cancel
   during transcribing worked within 3.5 s. The server reports what happened ("finished before the
-  cancellation reached it"). See the backend change requests.
+  cancellation reached it"). Filed as
+  [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
 - After a job is deleted, the same Idempotency-Key makes a new job rather than an error.
 
 Behaviour tested only against the fake: lost replies and gateway errors during submission and
@@ -148,11 +152,37 @@ started the container on the backend's network. Verified:
 
 The test container and image were removed afterwards.
 
+## Changes after the baseline
+
+Made on 2026-12-10, at the owner's request, after the baseline commit:
+
+- **The cancellation report** was filed as
+  [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
+- **Upload spooling**, off by default (`MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS`): over HTTP each upload
+  is saved to a private temporary file and hashed, then found or submitted like a local file, so
+  the same file through any link converges on one job ([decision-log.md D6](decision-log.md)).
+  Tested against the fake (`test_spool.py`). Against the real stack, the demo's `lighthouse.mp3`
+  uploaded through two new links under two names returned its existing transcription both times
+  (`reused`, nothing sent to the backend, the job count unchanged), the spool folder was empty
+  afterwards, and the server log held neither the file names nor the token. A new file through a
+  spooled link was not tried against the real stack; its submission path is the stdio one, which
+  was.
+- **mypy strict now covers the tests and the demo driver.** The 20 errors it found were typing
+  gaps in the tests; one was a test that replaced `asyncio.sleep` for the whole process, now
+  replaced by patching the backoff delays.
+- **A CI workflow** (`.github/workflows/ci.yml`) and a gitleaks configuration (`.gitleaks.toml`).
+  Actions are pinned by commit. Run locally: actionlint (with shellcheck) on the workflow,
+  gitleaks 8.30.1 on every tracked and new file (no leaks), the image build and its two checks,
+  and the check job under Python 3.13. It has not run on GitHub.
+
 ## Known limitations and technical debt
 
-- **HTTP idempotency is per link.** The upload's hash is known only after it has streamed, so a
-  new link with a new upload of the same file makes a new job. Within a link, lost replies are
-  settled and names can't be reused. Options: [decision-log.md D6](decision-log.md).
+- **HTTP idempotency is per link unless spooling is on.** Streamed (the default), the upload's hash
+  is known only after it has gone through, so a new link with a new upload of the same file makes
+  a new job; within a link, lost replies are settled and names can't be reused. With
+  `MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS=true` the same file through any link is one job, at the cost
+  of disk on the MCP host ([decision-log.md D6](decision-log.md)). Spooling is tested against the
+  fake backend only.
 - **The reuse scan is bounded** to the newest 200 jobs. Beyond that, the backend's replay still
   returns the same job, but only after a second upload.
 - **Shared visibility.** One backend key for all clients; every client sees every transcription.
@@ -164,7 +194,10 @@ The test container and image were removed afterwards.
 - **SSE events that don't parse are skipped** rather than reported as `backend_incompatible`; the
   wait then relies on later events or polling.
 - An unknown backend error code maps to `conflict`, with the backend's detail.
-- No CI, secret scanning or container scanning yet; mypy runs strict on `src/` only, not on tests.
+- CI is written (`.github/workflows/ci.yml`: ruff, format, strict mypy, pytest on 3.12 and 3.13,
+  gitleaks over the whole history, a container build) but has never run on GitHub: the
+  repository has no remote yet. Its steps were run locally (below). No container image scan or
+  contract-drift check yet.
 - No rate limiting beyond the link caps; the token file is scanned linearly on each request (fine
   for tens of tokens).
 - The demo driver depends on local media and a running stack; it is not part of the test suite.
@@ -182,7 +215,9 @@ The test container and image were removed afterwards.
 ## Backend change requests for mx-transcription
 
 1. **Honour a cancel that arrives while the job is queued.** Today it is accepted (202,
-   `cancel_requested: true`) but the job runs to completion. Evidence above.
+   `cancel_requested: true`) but the job runs to completion. Evidence above; filed, with the
+   likely cause (a cancellation swallowed while a status write is shielded), as
+   [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
 2. **Filter the job list by source SHA-256** (for example `GET /api/v1/transcriptions?source_sha256=`).
    The reuse check and `check_upload`'s settlement would then be exact and cheap instead of a
    bounded scan.
@@ -194,9 +229,10 @@ The test container and image were removed afterwards.
 
 ## Recommended areas for formal implementation planning
 
-1. HTTP upload convergence across links (spooling, client-side hashing, or backend request 3).
-2. CI: ruff, mypy (including tests), pytest, gitleaks, a container build and scan, a contract-drift
-   check against the backend's `openapi.json`.
+1. HTTP upload convergence without disk on the MCP host (client-side hashing with backend
+   request 3); whether spooling should become the default.
+2. CI additions: a container image scan, and a contract-drift check against the backend's
+   `openapi.json`.
 3. Multi-instance HTTP deployment: a shared link store, or sticky routing.
 4. Per-user isolation and identity (OIDC through the kit's auth hook), together with backend
    request 4.
@@ -209,8 +245,9 @@ Checked with `git status` at the end of the work: mx-transcription (`7b50f16`, c
 (`8acf2d5`, clean), mxwhisper (`00d5f45`, clean), skill-central (`7cee257`, clean), the read-only
 mx-tts-mcp clone (`fa2fd6c`, clean), and mcp-service-kit (`8db0ecb`, `v0.3.0`) with only the three
 untracked items it already had before this work (`.kilo/`,
-`docs/progressive-tool-discovery-review.md`, `plans/`). No commits, branches, issues or pull
-requests were made in any of them, and nothing was pushed anywhere. The mx-transcription stack's
+`docs/progressive-tool-discovery-review.md`, `plans/`). No commits, branches or pull requests
+were made in any of them, and nothing was pushed anywhere. One GitHub issue was opened in
+mx-transcription at the owner's request (the cancellation report above). The mx-transcription stack's
 data changed only through its API during validation, as listed above.
 
 No formal implementation planning, design review or implementation review skill was invoked.
@@ -222,7 +259,7 @@ No formal implementation planning, design review or implementation review skill 
 | 1 | Runs over stdio and Streamable HTTP; backend only through its REST API | Met (tests, real stack, container) |
 | 2 | Capability discovery | Met |
 | 3 | Audio and video, stdio and upload links | Met |
-| 4 | Re-calls after a lost reply or timeout return the same job | Met over stdio (real and fake); over HTTP within a link (see limitations) |
+| 4 | Re-calls after a lost reply or timeout return the same job | Met over stdio (real and fake); over HTTP within a link by default, across links with spooling on (fake; see limitations) |
 | 5 | Unsupported requests refused before upload | Met |
 | 6 | Bounded waits; work resumed from refs | Met |
 | 7 | Bounded transcript pieces with cursors | Met |

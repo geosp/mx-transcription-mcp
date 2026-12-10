@@ -30,7 +30,7 @@ from .backend.models import SubmitFields
 from .backend.sse import MAX_WAIT_S
 from .config import AppConfig
 from .files.links import DownloadLinks, UploadLinks, url_safe_name
-from .files.transfer_routes import register_routes
+from .files.transfer_routes import Spool, register_routes
 from .tasks.common import Backend, TaskError
 from .tasks.times import at_offset
 
@@ -75,10 +75,10 @@ class ServiceContext:
             )
 
     def upload_link(
-        self, fields: SubmitFields, file_names: list[str], limit: int
+        self, fields: SubmitFields, file_names: list[str], limit: int, resubmit: bool = False
     ) -> dict[str, Any]:
         assert self.uploads is not None and self.config.mxt.public_base_url
-        token, grant = self.uploads.create(self.client(), fields, file_names, limit)
+        token, grant = self.uploads.create(self.client(), fields, file_names, limit, resubmit)
         url = f"{self.config.mxt.public_base_url}/uploads/{token}"
         ttl = self.config.mxt.upload_link_ttl_s
         return {
@@ -184,4 +184,11 @@ class MxtMCPService(BaseService):
             module.register_tool(mcp, self.context)
             logger.debug("registered tool from feature %s", name)
         if self.context.uploads is not None and self.context.downloads is not None:
-            register_routes(mcp, self.context.backend, self.context.uploads, self.context.downloads)
+            mxt = self.config.mxt
+            register_routes(
+                mcp,
+                self.context.backend,
+                self.context.uploads,
+                self.context.downloads,
+                spool=Spool(mxt.spool_dir, mxt.reuse_scan_limit) if mxt.spool_uploads else None,
+            )

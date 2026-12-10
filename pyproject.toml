@@ -28,6 +28,7 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=1.4",
     "ruff>=0.8",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 
 [build-system]
@@ -53,7 +54,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-packages = ["mx_transcription_mcp"]
+files = ["src", "tests", "docs/demos"]
 mypy_path = "src"
 
 [tool.pytest.ini_options]

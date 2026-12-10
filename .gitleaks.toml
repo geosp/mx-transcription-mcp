@@ -1,0 +1,14 @@
+# gitleaks configuration: the default rules, plus the placeholders this repository uses on
+# purpose. Add an allowlist entry only for a value that is not, and never was, a secret.
+title = "mx-transcription-mcp"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented placeholders and test-only values"
+regexes = [
+  '''replace-with-the-backend-api-key''',
+  '''<key>''',
+  '''<token>''',
+]

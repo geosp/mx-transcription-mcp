@@ -123,21 +123,24 @@ async def test_every_fake_reply_validates(fake: FakeBackend) -> None:
         await http.patch("/api/v1/engines", json={"default_engine": "english-only"})
         await http.patch("/api/v1/engines", json={"enabled_engines": ["faster-whisper"]},
                          headers={"Authorization": f"Bearer {fake.admin_key}"})  # fmt: skip
-        files = [("language", (None, "es")), ("file", ("a.mp3", fake_audio(), "audio/mpeg"))]
+        files: list[tuple[str, Any]] = [
+            ("language", (None, "es")),
+            ("file", ("a.mp3", fake_audio(), "audio/mpeg")),
+        ]
         created = await http.post("/api/v1/transcriptions", files=files,
                                   headers={"Idempotency-Key": "k1"})  # fmt: skip
         assert created.status_code == 202
         replay = await http.post("/api/v1/transcriptions", files=files,
                                  headers={"Idempotency-Key": "k1"})  # fmt: skip
         assert replay.status_code == 200 and replay.headers["Idempotent-Replayed"] == "true"
-        other = [("language", (None, "en")), files[1]]
+        other: list[tuple[str, Any]] = [("language", (None, "en")), files[1]]
         conflict = await http.post("/api/v1/transcriptions", files=other,
                                    headers={"Idempotency-Key": "k1"})  # fmt: skip
         assert conflict.json()["code"] == "idempotency_conflict"
-        text_file = ("file", ("a.mp3", b"not audio at all, no", "audio/mpeg"))
+        text_file: tuple[str, Any] = ("file", ("a.mp3", b"not audio at all, no", "audio/mpeg"))
         bad = await http.post("/api/v1/transcriptions", files=[text_file])
         assert bad.json()["code"] == "unsupported_media"
-        engine = ("engine", (None, "english-only"))
+        engine: tuple[str, Any] = ("engine", (None, "english-only"))
         disabled = await http.post("/api/v1/transcriptions", files=[engine, files[1]])
         assert disabled.json()["code"] == "engine_disabled"
         await http.post(f"/api/v1/transcriptions/{queued}/cancel")
@@ -155,6 +158,9 @@ async def test_fields_after_the_file_are_refused(fake: FakeBackend) -> None:
     transport = httpx.ASGITransport(app=fake.app)
     headers = {"Authorization": f"Bearer {fake.api_key}"}
     async with httpx.AsyncClient(transport=transport, base_url="http://t", headers=headers) as http:
-        files = [("file", ("a.mp3", fake_audio(), "audio/mpeg")), ("language", (None, "es"))]
+        files: list[tuple[str, Any]] = [
+            ("file", ("a.mp3", fake_audio(), "audio/mpeg")),
+            ("language", (None, "es")),
+        ]
         refused = await http.post("/api/v1/transcriptions", files=files)
     assert refused.status_code == 422

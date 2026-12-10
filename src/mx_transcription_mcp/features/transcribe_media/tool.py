@@ -114,7 +114,10 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                     for name in file_names:
                         check_media_name(name, checked.capabilities.upload.extensions)
                     link = context.upload_link(
-                        fields, list(file_names), checked.capabilities.upload.max_bytes
+                        fields,
+                        list(file_names),
+                        checked.capabilities.upload.max_bytes,
+                        resubmit=resubmit,
                     )
                     lines = [
                         f"Upload {', '.join(file_names)} at {link['upload_url']} (a browser "

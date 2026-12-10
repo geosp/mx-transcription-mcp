@@ -219,7 +219,16 @@ may hold 5 open links, the server 20. Link tokens are 32 random bytes, kept only
 in memory, and never logged (the access log is off). Download links work the same way, for
 `MX_TRANSCRIPTION_MCP_DOWNLOAD_LINK_TTL_S`.
 
-**Idempotency over HTTP is per link.** The upload's hash is known only once it has streamed through,
-so the Idempotency-Key is derived from the link, the file name and the request. A lost reply is
-settled by `check_upload`, and a used name can't be uploaded again. But a new link and a new
-upload of the same file make a new job. See `docs/baseline-status.md` for the options.
+**Idempotency over HTTP depends on spooling.**
+
+- **Streamed (the default).** The upload's hash is known only once it has streamed through, so the
+  Idempotency-Key is derived from the link, the file name and the request. A lost reply is settled
+  by `check_upload`, and a used name can't be uploaded again. But a new link and a new upload of
+  the same file make a new job.
+- **Spooled** (`MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS=true`). The server saves the upload to a private
+  temporary file, hashes it, and then handles it like a local file over stdio: an identical recent
+  job is returned without sending the file to the backend (`reused: true` in `check_upload`),
+  otherwise the key comes from the bytes and the request, so the same file through any link is one
+  job. A lost reply is resent from the file; `resubmit=true` on `transcribe_media` carries over to
+  the link. If the upload fails before the backend is reached (too large, interrupted, the server's
+  disk), the name stays open on the same link. The file is deleted when the request ends.

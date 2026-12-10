@@ -60,6 +60,7 @@ class UploadGrant:
     file_names: list[str]
     limit_bytes: int
     expires_at: float
+    resubmit: bool = False  # used only when uploads are spooled and hashed
     remaining: set[str] = field(default_factory=set)
     busy: bool = False
     results: dict[str, dict[str, Any]] = field(default_factory=dict)  # file name -> outcome
@@ -115,7 +116,12 @@ class UploadLinks:
         return bool(grant.remaining) and self.clock() < grant.expires_at
 
     def create(
-        self, client: str, fields: SubmitFields, file_names: list[str], limit_bytes: int
+        self,
+        client: str,
+        fields: SubmitFields,
+        file_names: list[str],
+        limit_bytes: int,
+        resubmit: bool = False,
     ) -> tuple[str, UploadGrant]:
         if not file_names or len(file_names) > MAX_FILES_PER_LINK:
             raise TaskError(
@@ -142,6 +148,7 @@ class UploadLinks:
             file_names=list(file_names),
             limit_bytes=limit_bytes,
             expires_at=self.clock() + self.ttl_s,
+            resubmit=resubmit,
             remaining=set(file_names),
         )
         self._by_hash[hash_token(token)] = grant

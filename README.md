@@ -61,7 +61,10 @@ Then ask the agent to transcribe a file in `~/Recordings`.
 uv sync
 uv run pytest -q            # against a stateful fake backend validated against the pinned contract
 uv run ruff check && uv run ruff format --check
-uv run mypy                 # strict
+uv run mypy                 # strict, over src, tests and the demo driver
 ```
+
+CI (`.github/workflows/ci.yml`) runs the same checks on Python 3.12 and 3.13, plus a gitleaks scan
+of the whole history and a container build; `ci-ok` is the one check branch protection needs.
 
 The backend contract is pinned at `tests/contract/openapi.json` (mx-transcription `7b50f16`).

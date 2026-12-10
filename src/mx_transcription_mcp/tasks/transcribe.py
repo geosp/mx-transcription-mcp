@@ -17,6 +17,9 @@ from backend state:
 
 A submission is resent whole (the file is re-read) when the connection drops or the backend
 answers an uncoded 5xx: the key makes that safe, so submissions never end `outcome_unknown`.
+
+`find_or_submit` is shared with spooled HTTP uploads (`files/transfer_routes.py`), which reach it
+with the upload saved to a temporary file and hashed, so they converge the same way.
 """
 
 from __future__ import annotations
@@ -62,7 +65,8 @@ def idempotency_key(fields: SubmitFields, source_sha256: str, after: str | None 
 def upload_key(fields: SubmitFields, upload_id: str, file_name: str) -> str:
     """The key of one file of an upload link: the link's id, the name and the request.
 
-    Over HTTP the bytes stream through, so the key must be known before their SHA-256 is.
+    Over HTTP without spooling the bytes stream through, so the key must be known before their
+    SHA-256 is. With spooling, uploads use `idempotency_key` like local files.
     """
     return _key(f"upload:{upload_id}\nname:{file_name}\n{fields.fingerprint_material('')}")
 
@@ -100,13 +104,26 @@ async def find_identical(
     return None
 
 
+@dataclass
+class Source:
+    """A file on this machine to submit: a confined local file, or a spooled upload.
+
+    `name` and `content_type` are what the backend is told; `path` is where the bytes are.
+    """
+
+    path: Path
+    name: str
+    content_type: str
+    size: int
+    sha256: str
+
+
 async def _submit_file(
     api: BackendClient,
     key: str,
-    path: Path,
+    source: Source,
     fields: SubmitFields,
     limit: int,
-    size: int,
     on_progress: Callable[[int, int], Any] | None,
     sleep: Callable[[float], Any],
 ) -> tuple[Submitted, str, int]:
@@ -115,11 +132,11 @@ async def _submit_file(
     for attempt in range(SUBMIT_ATTEMPTS):
         upload = MultipartUpload(
             fields.form(),
-            path.name,
-            content_type_for(path.name),
-            file_chunks(path, on_progress),
+            source.name,
+            source.content_type,
+            file_chunks(source.path, on_progress),
             limit,
-            declared_size=size,
+            declared_size=source.size,
         )
         try:
             submitted = await api.submit(key, upload.stream(), upload.headers)
@@ -156,7 +173,6 @@ async def submit_local(
     sleep: Callable[[float], Any] | None = None,
 ) -> Outcome:
     """Find or submit the transcription of a local file (already confined to the roots)."""
-    sleep = sleep or asyncio.sleep
     fields = checked.fields
     upload_limits = checked.capabilities.upload
     check_media_name(path.name, upload_limits.extensions)
@@ -171,6 +187,39 @@ async def submit_local(
     if on_stage is not None:
         await on_stage("hashing")
     sha, _ = await sha256_file(path)
+    source = Source(path, path.name, content_type_for(path.name), size, sha)
+    return await find_or_submit(
+        api,
+        fields,
+        source,
+        upload_limits.max_bytes,
+        resubmit=resubmit,
+        scan_limit=scan_limit,
+        on_progress=on_progress,
+        on_stage=on_stage,
+        sleep=sleep,
+    )
+
+
+async def find_or_submit(
+    api: BackendClient,
+    fields: SubmitFields,
+    source: Source,
+    limit: int,
+    *,
+    resubmit: bool = False,
+    scan_limit: int = 200,
+    on_progress: Callable[[int, int], Any] | None = None,
+    on_stage: Callable[[str], Any] | None = None,
+    sleep: Callable[[float], Any] | None = None,
+) -> Outcome:
+    """Return an identical recent job, or submit the hashed file under its derived key.
+
+    Shared by local files over stdio and spooled uploads over HTTP, so both converge on the
+    same job for the same bytes and request.
+    """
+    sleep = sleep or asyncio.sleep
+    sha = source.sha256
     existing = await find_identical(api, fields, sha, scan_limit)
     after: str | None = None
     if existing is not None:
@@ -185,7 +234,7 @@ async def submit_local(
     for _ in range(RESUBMIT_CHAIN):
         key = idempotency_key(fields, sha, after)
         submitted, sent_sha, attempts = await _submit_file(
-            api, key, path, fields, upload_limits.max_bytes, size, on_progress, sleep
+            api, key, source, fields, limit, on_progress, sleep
         )
         uploads += attempts
         outcome = Outcome(

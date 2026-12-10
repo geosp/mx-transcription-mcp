@@ -79,6 +79,18 @@ class MxtMcpConfig(BaseSettings):
         "0 turns the check off (the Idempotency-Key still converges, after an upload)",
     )
 
+    spool_uploads: bool = Field(
+        default=False,
+        description="Over HTTP, save each upload to a private temporary file and hash it before "
+        "submitting, so the same file through any link converges on one job (and a known file "
+        "isn't sent to the backend again). Needs free disk space for the uploads in flight",
+    )
+    spool_dir: Path | None = Field(
+        default=None,
+        description="An existing folder for spooled uploads; unset means the system's temporary "
+        "folder. Files are created 0600 and deleted when each upload ends",
+    )
+
     @field_validator("backend_url")
     @classmethod
     def _strip_slash(cls, value: str) -> str:
@@ -111,6 +123,13 @@ class MxtMcpConfig(BaseSettings):
     @classmethod
     def _expand_output(cls, value: object) -> object:
         return Path(value).expanduser() if isinstance(value, str) else value
+
+    @field_validator("spool_dir", mode="before")
+    @classmethod
+    def _expand_spool(cls, value: object) -> object:
+        if isinstance(value, str):
+            return Path(value.strip()).expanduser() if value.strip() else None
+        return value
 
 
 def _server() -> ServerConfig:

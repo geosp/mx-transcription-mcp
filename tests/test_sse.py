@@ -29,11 +29,11 @@ async def test_transcribe_and_wait_follows_sse_to_complete(
     path.write_bytes(fake_audio(2))
     seen: list[tuple[float, str | None]] = []
 
-    async def progress(value: float, total: float | None, message: str | None) -> None:
-        seen.append((value, message))
+    async def on_progress(progress: float, total: float | None, message: str | None) -> None:
+        seen.append((progress, message))
 
     result = await live_client.call_tool(
-        "transcribe_media", {"path": str(path), "wait_s": 10}, progress_handler=progress
+        "transcribe_media", {"path": str(path), "wait_s": 10}, progress_handler=on_progress
     )
     out = result.structured_content
     assert out is not None and out["status"] == "complete" and out["waited_out"] is False

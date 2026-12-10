@@ -14,6 +14,7 @@ Adapted from mx-tts-mcp `src/mx_tts_mcp/server.py` (fa2fd6c).
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -137,6 +138,14 @@ class MxtMCPServer(BaseMCPServer):
             raise ValueError(
                 "HTTP needs MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL, the address clients reach this "
                 "server at"
+            )
+        spool_dir = mxt.spool_dir if mxt.spool_uploads else None
+        if spool_dir is not None and not (
+            spool_dir.is_dir() and os.access(spool_dir, os.W_OK | os.X_OK)
+        ):
+            raise ValueError(
+                f"MX_TRANSCRIPTION_MCP_SPOOL_DIR ({spool_dir}) must be an existing folder this "
+                "server can write to"
             )
 
     def http_security(self) -> tuple[list[str], list[str]]:

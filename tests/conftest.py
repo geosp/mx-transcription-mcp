@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import pytest
@@ -63,8 +63,8 @@ def make_config(
     base_url: str,
     api_key: str,
     tmp_path: Path,
-    tool_discovery: str = "eager",
-    transport: str = "stdio",
+    tool_discovery: Literal["dynamic", "eager"] = "eager",
+    transport: Literal["stdio", "http"] = "stdio",
     **mxt: Any,
 ) -> AppConfig:
     mxt.setdefault("file_roots", [tmp_path / "inputs"])
