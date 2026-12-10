@@ -1,0 +1,47 @@
+# Demos
+
+Recorded runs of the server against a real mx-transcription stack.
+
+| Record | What it shows |
+|---|---|
+| [2026-12-10-real-backend-run.md](2026-12-10-real-backend-run.md) | Every scenario of the brief's real-backend validation, over stdio and Streamable HTTP: 37 checks, 0 failed |
+
+## Re-running
+
+The driver is [real_backend_demo.py](real_backend_demo.py). It starts the servers as subprocesses
+the way a client would (stdio, then HTTP with a temporary token file) and drives them through the
+kit's `call_tool`, so it exercises dynamic discovery too.
+
+1. Start mx-transcription from its own repository (`docker compose -f deploy/docker-compose.yml
+   --env-file deploy/.env up -d`). Its API is then at `http://127.0.0.1:8020`.
+2. Make the media (synthetic speech, so no recording of a person is needed). It needs `espeak-ng`
+   and `ffmpeg`:
+
+   ```bash
+   mkdir -p /tmp/mxt-media && cd /tmp/mxt-media
+   # en.txt: about 170 words of English; es.txt: about 50 words of Spanish (any text will do)
+   espeak-ng -v en-us -s 150 -f en.txt -w en.wav
+   espeak-ng -v es -s 145 -f es.txt -w es.wav
+   ffmpeg -i en.wav -codec:a libmp3lame -q:a 4 lighthouse.mp3            # ~64 s
+   ffmpeg -i es.wav -ar 16000 mercado.wav                                # ~22 s
+   ffmpeg -f lavfi -i testsrc=size=320x240:rate=10 -i es.wav -shortest \
+          -c:v libx264 -pix_fmt yuv420p -c:a aac mercado.mp4
+   ffmpeg -f lavfi -i testsrc=size=320x240:rate=10 -i en.wav -shortest \
+          -c:v libvpx -b:v 200k -c:a libopus lighthouse.webm
+   # long.mp3: en.wav 8 times (~8.5 min); verylong.mp3: long.mp3 5 times (~43 min)
+   printf 'This is a plain text note, not audio.\n' > notes.mp3
+   ```
+
+3. Run it with the backend key in the environment only (read from the stack's `deploy/.env`,
+   never typed into a command line or a file in this repository):
+
+   ```bash
+   export MX_TRANSCRIPTION_MCP_BACKEND_URL=http://127.0.0.1:8020
+   export MX_TRANSCRIPTION_MCP_BACKEND_API_KEY="$(grep -E '^API_KEY=' ../mx-transcription/deploy/.env | cut -d= -f2- | cut -d, -f1)"
+   export MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY="$(grep -E '^ADMIN_API_KEY=' ../mx-transcription/deploy/.env | cut -d= -f2- | cut -d, -f1)"
+   export MXT_DEMO_MEDIA=/tmp/mxt-media
+   uv run python docs/demos/real_backend_demo.py > /tmp/run.md
+   ```
+
+The record redacts link tokens and never contains a key. The run leaves its completed
+transcriptions on the backend and deletes the cancelled ones it made.

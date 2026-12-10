@@ -1,0 +1,8 @@
+# Only pyproject.toml, uv.lock, README.md and src/ are needed. Never send secrets or local data.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+**/__pycache__
+**/*.pyc

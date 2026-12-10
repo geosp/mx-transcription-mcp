@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local media and outputs from manual checks and demos: recordings stay out of Git
+docs/demos/**/inputs/
+docs/demos/**/outputs/
+out/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# The HTTP token file holds token hashes and client names
+tokens*.json
+secrets/
+
+# Compose overrides hold one machine's local settings
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Agent tooling: local, per-user settings and session data
+.claude/settings.local.json
+.claude/*.local.*
+
+# Editors / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

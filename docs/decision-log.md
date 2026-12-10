@@ -1,0 +1,117 @@
+# Decision log
+
+Significant decisions of the baseline, newest last. Each says what was decided, why, and what it
+costs.
+
+## D1. Stateless layer over backend state
+
+**Decision.** The server keeps no database or queue. Refs are the backend's job ids
+(`transcription:<32 hex>`); status, results and files are always read from the backend.
+
+**Why.** mx-tts-mcp ADR-0001. A restart or a second server instance loses nothing; refs survive
+sessions. **Cost.** Upload and download links live in memory and end with the process.
+
+## D2. Idempotency key from the file's hash and the backend's fingerprint
+
+**Decision.** Over stdio the key is `mxtm1-` + SHA-256 of a salt and the exact canonical JSON the
+backend fingerprints (`{engine, formats, language, options, source, word_timestamps}`, sorted,
+compact), after the same normalization the backend applies (language lower-cased, `auto` = none,
+formats in canonical order with `json` always present, the default engine resolved).
+
+**Why.** The same file with the same settings then always produces the same key, across sessions
+and processes, so a resend after a lost reply, or a new call after a timeout, converges on one job.
+A different request can never collide with a key (no `idempotency_conflict` in practice).
+**Verified** against the real backend: a second server with the list scan off got
+`Idempotent-Replayed: true` and the original job.
+
+## D3. Scan for an identical job before uploading
+
+**Decision.** Before uploading, `transcribe_media` lists the newest jobs (up to 200, configurable)
+and reuses one with the same source SHA-256 and normalized fields.
+
+**Why.** The backend answers a replay only after receiving the whole upload, so a key alone would
+re-send a large file on every repeated call. **Cost.** A bounded scan can miss an identical job
+older than the newest 200; then the backend's replay still returns the same job, after an upload.
+A backend filter by source SHA-256 would make this exact (backend change request).
+
+## D4. Resubmitting after a failure
+
+**Decision.** If the identical job failed or was cancelled, it is returned (with a next action)
+unless `resubmit=true`; then the key is chained to the failed job's id (`resubmit-after:<id>`),
+following up to three earlier failed replays.
+
+**Why.** Re-calling after a failure should not silently start new work, and a resubmission must
+itself be idempotent.
+
+## D5. Capability gate before upload
+
+**Decision.** `transcribe_media` checks the request against `GET /capabilities` and
+`GET /engines` (state, languages, detection, word timestamps, declared option types and bounds, the
+extension, the byte limit) before sending anything. The backend's gate still runs too.
+
+**Why.** The backend can refuse only after reading the fields, and a refusal mid-upload wastes the
+transfer. Mirroring the gate keeps refusals instant and clear.
+
+## D6. HTTP uploads stream through; idempotency per link
+
+**Decision.** Over HTTP the uploaded body is wrapped into the multipart submission as it arrives,
+never stored. The Idempotency-Key is derived from the upload id, the file name and the request.
+A lost reply is settled by `check_upload` using the streamed SHA-256.
+
+**Why.** mx-tts-mcp ADR-0004: nothing user-supplied rests on the MCP host, and memory stays bounded
+(tested with 48 MiB at under 16 MiB peak). **Cost.** The hash isn't known before submitting, so a
+second link with a second upload of the same file makes a second job. Options for formal planning:
+spool to a temporary file first (disk on the MCP host, double transfer time), or a backend lookup
+by hash the browser page could call after hashing client-side.
+
+## D7. Bounded transcript pieces with strict cursors
+
+**Decision.** `get_transcript` returns a summary and one piece (segments, text, or a time range)
+under a segment count and a character budget, with an opaque, versioned cursor bound to the job
+that also keeps the mode, range and sizes. Text pieces resume at the exact character, so they join
+to the backend's text.
+
+**Why.** Long transcripts would otherwise flood the agent's context. A cursor that keeps its sizes
+makes continuation a single argument.
+
+## D8. Deletion: off by default, the ref repeated
+
+**Decision.** `delete_transcription` exists only with `ENABLE_DELETE_TOOLS`, needs the `delete`
+scope, and needs `confirm_ref` equal to the ref. No elicitation.
+
+**Why.** mx-tts-mcp's elicitation-based approval guarded long, costly productions, which have no
+counterpart here. Repeating the ref after the user agreed is a simple, client-independent guard for
+the one irreversible operation.
+
+## D9. Admin key used only for the engines patch
+
+**Decision.** `configure_engines` uses a separate backend admin key, sent only on
+`PATCH /api/v1/engines`, and only when admin tools are on. It is marked destructive: it replaces
+the enabled list for everyone.
+
+**Why.** Least privilege: ordinary calls never carry the admin key.
+
+## D10. Dynamic discovery kept as the default
+
+**Decision.** The kit's dynamic discovery (`search_tools`, `call_tool`, `get_instructions`) stays
+the default, with short bootstrap instructions that carry the two rules that always apply (follow
+cursors; re-calling `transcribe_media` is safe).
+
+**Why.** It matches the kit's default and mx-tts-mcp. Scopes were verified to hold through
+`call_tool` and search (`test_scopes_hold_through_dynamic_call_tool`).
+
+## D11. Quiet HTTP library loggers
+
+**Decision.** `httpx` and `httpcore` loggers are fixed at WARNING.
+
+**Why.** At DEBUG, httpcore logs backend response headers, which include the backend's
+`Content-Disposition` with the user's file name; at INFO httpx logs every URL. Found by
+`test_guards.py::test_secrets_and_user_content_stay_out`.
+
+## D12. Compose joins the backend's network
+
+**Decision.** `docker-compose.yml` joins the external `mx-transcription_backend` network and
+reaches `http://api:8000`, instead of `host.docker.internal`.
+
+**Why.** mx-transcription publishes its API on `127.0.0.1` only by default; joining its network
+avoids widening that binding.

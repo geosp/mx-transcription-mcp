@@ -1,0 +1,67 @@
+# mx-transcription-mcp
+
+An MCP server that lets AI agents use mx-transcription, a self-hosted
+speech-to-text backend: check its engines and languages, submit audio or video, follow progress,
+read transcripts in bounded pieces, and get transcript and subtitle files (JSON, TXT, SRT, VTT).
+
+It is a stateless layer over the backend's REST and SSE API. It never transcribes, never loads a
+model, and never summarizes or searches transcripts: the agent does that with the text it reads.
+
+- **Transports:** stdio for a local client (Claude Code, Claude Desktop), Streamable HTTP with
+  scoped tokens for remote clients.
+- **Safe to retry:** calling `transcribe_media` again with the same file and settings returns the
+  same transcription, even after a lost reply or a timeout.
+- **Checked first:** a language, option or feature the engine can't do is refused before any
+  upload.
+- **Bounded:** transcripts come in pieces with cursors; files are saved (stdio) or linked (HTTP),
+  never inlined.
+
+## Quick start (stdio)
+
+```bash
+uv sync
+claude mcp add mx-transcription \
+  -e MX_TRANSCRIPTION_MCP_BACKEND_URL=http://127.0.0.1:8020 \
+  -e MX_TRANSCRIPTION_MCP_BACKEND_API_KEY=<key> \
+  -e MX_TRANSCRIPTION_MCP_FILE_ROOTS=$HOME/Recordings \
+  -- uv --directory $PWD run mx-transcription-mcp
+```
+
+Then ask the agent to transcribe a file in `~/Recordings`.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `describe_backend` | Engines, their state and live capabilities, formats and upload limits |
+| `transcribe_media` | Submit a file (stdio: a path; HTTP: an upload link), idempotently, optionally waiting |
+| `get_work_status` | Status, stage and progress, waiting up to 60 s |
+| `list_transcriptions` | Recent transcriptions and their refs |
+| `get_transcript` | A summary and one bounded piece: segments, text or a time range |
+| `get_artifact` | JSON, TXT, SRT or VTT as a saved file (stdio) or a download link (HTTP) |
+| `check_upload` | HTTP: what arrived through an upload link, and its refs |
+| `cancel_transcription` | Stop queued or running work |
+| `delete_transcription` | Off by default: delete a finished transcription |
+| `configure_engines` | Off by default: change the enabled and default engines |
+
+## Documentation
+
+- [Getting started](docs/getting-started.md): stdio clients and local HTTP
+- [Tools](docs/tools.md): arguments, limits, scopes, errors and next actions
+- [Architecture](docs/architecture.md): layers, the backend client, and the security controls
+- [Deployment](docs/deployment.md): the container, tokens, a TLS proxy, settings
+- [Decision log](docs/decision-log.md)
+- [Reference extraction](docs/reference-extraction.md): what came from mx-tts-mcp and the kit
+- [Baseline status](docs/baseline-status.md): tests, real-backend validation, limitations
+- [Demos](docs/demos/README.md): a recorded run against a real stack
+
+## Development
+
+```bash
+uv sync
+uv run pytest -q            # against a stateful fake backend validated against the pinned contract
+uv run ruff check && uv run ruff format --check
+uv run mypy                 # strict
+```
+
+The backend contract is pinned at `tests/contract/openapi.json` (mx-transcription `7b50f16`).

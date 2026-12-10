@@ -1,0 +1,215 @@
+"""`transcribe_media`: check, find or submit, idempotently.
+
+Calling it again with the same file and settings must return the same job, after a timeout, a
+lost reply or a restart, and never start a second one. Three things make that so, all derived
+from backend state:
+
+1. **The key.** The `Idempotency-Key` is derived from the file's SHA-256 and exactly what the
+   backend fingerprints (resolved engine, normalized language, word timestamps, normalized
+   formats, options), so the same request always carries the same key, and the backend
+   returns the original job for it (200, `Idempotent-Replayed: true`).
+2. **A look before the upload.** The backend only answers a replay after receiving the whole
+   upload again, so the newest `reuse_scan_limit` jobs are checked first for one with the same
+   source SHA-256 and settings; an active or complete one is returned without uploading.
+3. **Resubmitting after a failure.** A failed or cancelled job keeps its key for life. With
+   `resubmit=true` the next key is derived from the failed job's id as well, which is just as
+   deterministic: a lost reply to the resubmission converges on the new job.
+
+A submission is resent whole (the file is re-read) when the connection drops or the backend
+answers an uncoded 5xx: the key makes that safe, so submissions never end `outcome_unknown`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
+import mimetypes
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..backend.client import BackendClient, Submitted
+from ..backend.errors import BackendError, Category
+from ..backend.models import SubmitFields, TranscriptionJob
+from ..backend.transfer import MultipartUpload, file_chunks, sha256_file
+from .common import TaskError
+from .discovery import Checked, check_media_name
+
+logger = logging.getLogger(__name__)
+
+KEY_PREFIX = "mxtm1-"
+_KEY_SALT = "mx-transcription-mcp/idempotency/v1\n"
+SUBMIT_ATTEMPTS = 3
+RESUBMIT_CHAIN = 3
+BACKOFF_S = (1.0, 2.0)
+FAILED = frozenset({"failed", "cancelled"})
+
+
+def _key(material: str) -> str:
+    return KEY_PREFIX + hashlib.sha256((_KEY_SALT + material).encode()).hexdigest()
+
+
+def idempotency_key(fields: SubmitFields, source_sha256: str, after: str | None = None) -> str:
+    """The key for this file and request; `after` names a failed job being resubmitted."""
+    material = fields.fingerprint_material(source_sha256)
+    if after is not None:
+        material += f"\nresubmit-after:{after}"
+    return _key(material)
+
+
+def upload_key(fields: SubmitFields, upload_id: str, file_name: str) -> str:
+    """The key of one file of an upload link: the link's id, the name and the request.
+
+    Over HTTP the bytes stream through, so the key must be known before their SHA-256 is.
+    """
+    return _key(f"upload:{upload_id}\nname:{file_name}\n{fields.fingerprint_material('')}")
+
+
+def content_type_for(name: str) -> str:
+    return mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
+@dataclass
+class Outcome:
+    job: TranscriptionJob
+    reused: bool = False  # found among recent jobs, nothing uploaded
+    replayed: bool = False  # the backend recognised the key and returned the original job
+    resubmitted_after: str | None = None
+    uploads: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+
+async def find_identical(
+    api: BackendClient, fields: SubmitFields, source_sha256: str, scan_limit: int
+) -> TranscriptionJob | None:
+    """The newest recent job made from the same bytes and request, if one is in view.
+
+    Best effort: if the listing fails, the submission's key still converges.
+    """
+    if scan_limit <= 0:
+        return None
+    try:
+        page = await api.list_jobs(limit=scan_limit)
+    except BackendError:
+        return None
+    for job in page.items:  # newest first
+        if job.source.sha256 == source_sha256 and fields.matches(job):
+            return job
+    return None
+
+
+async def _submit_file(
+    api: BackendClient,
+    key: str,
+    path: Path,
+    fields: SubmitFields,
+    limit: int,
+    size: int,
+    on_progress: Callable[[int, int], Any] | None,
+    sleep: Callable[[float], Any],
+) -> tuple[Submitted, str, int]:
+    """Send the file, resending it whole on a lost connection or an uncoded 5xx."""
+    last: BackendError | None = None
+    for attempt in range(SUBMIT_ATTEMPTS):
+        upload = MultipartUpload(
+            fields.form(),
+            path.name,
+            content_type_for(path.name),
+            file_chunks(path, on_progress),
+            limit,
+            declared_size=size,
+        )
+        try:
+            submitted = await api.submit(key, upload.stream(), upload.headers)
+            return submitted, upload.sha256, attempt + 1
+        except BackendError as exc:
+            resendable = exc.category is Category.OUTCOME_UNKNOWN or (
+                exc.category is Category.BACKEND_UNAVAILABLE and exc.code is None
+            )
+            if not resendable:
+                raise
+            last = exc
+            logger.info("submission attempt %d got no answer; resending", attempt + 1)
+            if attempt + 1 < SUBMIT_ATTEMPTS:
+                await sleep(BACKOFF_S[min(attempt, len(BACKOFF_S) - 1)])
+    assert last is not None
+    raise TaskError(
+        Category.BACKEND_UNAVAILABLE,
+        f"the backend didn't answer the submission after {SUBMIT_ATTEMPTS} attempts",
+        "Call transcribe_media again with the same arguments when the backend is back: the "
+        "submission carries the same Idempotency-Key, so the backend returns the job if one was "
+        "created and creates it only once if not.",
+    )
+
+
+async def submit_local(
+    api: BackendClient,
+    checked: Checked,
+    path: Path,
+    *,
+    resubmit: bool = False,
+    scan_limit: int = 200,
+    on_progress: Callable[[int, int], Any] | None = None,
+    on_stage: Callable[[str], Any] | None = None,
+    sleep: Callable[[float], Any] | None = None,
+) -> Outcome:
+    """Find or submit the transcription of a local file (already confined to the roots)."""
+    sleep = sleep or asyncio.sleep
+    fields = checked.fields
+    upload_limits = checked.capabilities.upload
+    check_media_name(path.name, upload_limits.extensions)
+    size = path.stat().st_size
+    if size == 0:
+        raise TaskError(Category.INVALID, "the file is empty")
+    if size > upload_limits.max_bytes:
+        raise TaskError(
+            Category.TOO_LARGE,
+            f"the file is {size} bytes; the backend takes at most {upload_limits.max_bytes}",
+        )
+    if on_stage is not None:
+        await on_stage("hashing")
+    sha, _ = await sha256_file(path)
+    existing = await find_identical(api, fields, sha, scan_limit)
+    after: str | None = None
+    if existing is not None:
+        if existing.status not in FAILED or not resubmit:
+            logger.info("transcribe: reusing job %s (%s)", existing.id, existing.status)
+            return Outcome(existing, reused=True)
+        after = existing.id
+    if on_stage is not None:
+        await on_stage("uploading")
+    uploads = 0
+    outcome: Outcome | None = None
+    for _ in range(RESUBMIT_CHAIN):
+        key = idempotency_key(fields, sha, after)
+        submitted, sent_sha, attempts = await _submit_file(
+            api, key, path, fields, upload_limits.max_bytes, size, on_progress, sleep
+        )
+        uploads += attempts
+        outcome = Outcome(
+            submitted.job,
+            replayed=submitted.replayed,
+            resubmitted_after=after,
+            uploads=uploads,
+        )
+        if sent_sha != sha:
+            outcome.warnings.append(
+                "the file changed between hashing and uploading; the backend has the bytes "
+                "that were sent"
+            )
+        job = submitted.job
+        logger.info(
+            "transcribe: job %s %s (replayed=%s, uploads=%d)",
+            job.id,
+            job.status,
+            submitted.replayed,
+            uploads,
+        )
+        if resubmit and submitted.replayed and job.status in FAILED and job.id != after:
+            after = job.id  # that key already failed: follow the chain to the next one
+            continue
+        return outcome
+    assert outcome is not None
+    return outcome

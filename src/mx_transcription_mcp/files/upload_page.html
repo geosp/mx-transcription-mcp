@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>Upload media to transcribe</title><body style="font:15px system-ui;max-width:640px;margin:2rem auto;padding:0 16px">
+<h1>Upload media to transcribe</h1><p>This link takes: <b>__NAMES__</b>. It expires in about __MINUTES__ minutes.</p>
+<input type=file id=f __MULTIPLE__> <button id=b>Upload</button><pre id=o></pre>
+<script>
+document.getElementById('b').onclick = async () => {
+  const out = document.getElementById('o');
+  for (const file of document.getElementById('f').files) {
+    out.textContent += file.name + ': uploading...\n';
+    const r = await fetch(location.pathname.replace(/\/$/, '') + '/' + encodeURIComponent(file.name),
+                          {method: 'PUT', body: file});
+    out.textContent += file.name + ': ' + r.status + ' ' + (await r.text()) + '\n';
+  }
+};
+</script>

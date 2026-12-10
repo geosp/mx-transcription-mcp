@@ -1,0 +1,48 @@
+# mx-transcription-mcp beside an mx-transcription stack on the same host (docs/deployment.md).
+#
+#   cp .env.example .env    # then fill it in; .env stays out of Git
+#   mkdir -m 700 secrets    # the token file goes in secrets/tokens.json
+#   uv run mx-transcription-mcp-token --name <client> --scopes read,write   # add its entry
+#   docker compose up -d --build
+#
+# The server listens on the host's loopback only. Put a TLS reverse proxy in front of it for
+# remote clients, and set MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL to the proxy's https address.
+# It joins the backend stack's `backend` network and reaches the API as http://api:8000, so the
+# backend's API port can stay on the host's loopback. Settings only this file reads are named
+# MXT_COMPOSE_*; MX_TRANSCRIPTION_MCP_* settings go to the server.
+services:
+  mx-transcription-mcp:
+    build: .
+    image: mx-transcription-mcp:${MXT_COMPOSE_IMAGE_TAG:-local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MXT_COMPOSE_PORT:-8330}:8330"
+    environment:
+      MX_TRANSCRIPTION_MCP_BACKEND_URL: ${MX_TRANSCRIPTION_MCP_BACKEND_URL:-http://api:8000}
+      MX_TRANSCRIPTION_MCP_BACKEND_API_KEY: ${MX_TRANSCRIPTION_MCP_BACKEND_API_KEY:?set MX_TRANSCRIPTION_MCP_BACKEND_API_KEY in .env}
+      MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY: ${MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY:-}
+      MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL: ${MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL:-http://127.0.0.1:8330}
+      MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS: ${MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS:-false}
+      MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS: ${MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS:-false}
+      # Every other server setting, so a value in .env reaches the container. The defaults here
+      # equal the server's own.
+      MX_TRANSCRIPTION_MCP_UPLOAD_LINK_TTL_S: ${MX_TRANSCRIPTION_MCP_UPLOAD_LINK_TTL_S:-900}
+      MX_TRANSCRIPTION_MCP_DOWNLOAD_LINK_TTL_S: ${MX_TRANSCRIPTION_MCP_DOWNLOAD_LINK_TTL_S:-900}
+      MX_TRANSCRIPTION_MCP_UPLOAD_RESULT_TTL_S: ${MX_TRANSCRIPTION_MCP_UPLOAD_RESULT_TTL_S:-86400}
+      MX_TRANSCRIPTION_MCP_LINKS_PER_CLIENT: ${MX_TRANSCRIPTION_MCP_LINKS_PER_CLIENT:-5}
+      MX_TRANSCRIPTION_MCP_LINKS_TOTAL: ${MX_TRANSCRIPTION_MCP_LINKS_TOTAL:-20}
+      MX_TRANSCRIPTION_MCP_CONNECT_TIMEOUT_S: ${MX_TRANSCRIPTION_MCP_CONNECT_TIMEOUT_S:-10}
+      MX_TRANSCRIPTION_MCP_REQUEST_TIMEOUT_S: ${MX_TRANSCRIPTION_MCP_REQUEST_TIMEOUT_S:-30}
+      MX_TRANSCRIPTION_MCP_TRANSFER_IDLE_TIMEOUT_S: ${MX_TRANSCRIPTION_MCP_TRANSFER_IDLE_TIMEOUT_S:-120}
+      MX_TRANSCRIPTION_MCP_REUSE_SCAN_LIMIT: ${MX_TRANSCRIPTION_MCP_REUSE_SCAN_LIMIT:-200}
+    networks: [backend]
+    volumes:
+      # The token file's folder, read-only. A folder, not the file: replacing or deleting
+      # tokens.json on the host then reaches the server, which re-reads it.
+      - "${MXT_COMPOSE_TOKENS_DIR:-./secrets}:/run/mx-transcription-mcp:ro"
+
+networks:
+  backend:
+    # The mx-transcription stack's network (its compose project is named mx-transcription).
+    external: true
+    name: ${MXT_COMPOSE_BACKEND_NETWORK:-mx-transcription_backend}
