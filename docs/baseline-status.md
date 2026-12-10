@@ -101,8 +101,11 @@ Run on 2026-12-10 against the local mx-transcription stack (`7b50f16`, faster-wh
 at `http://127.0.0.1:8020`), with the key read from the stack's `deploy/.env` into the environment
 only. Media was synthetic speech made with espeak-ng and ffmpeg. The record is
 [demos/2026-12-10-real-backend-run.md](demos/2026-12-10-real-backend-run.md), and
-[demos/real_backend_demo.py](demos/real_backend_demo.py) reproduces it. **Result: 37 checks, 0
-failed.**
+[demos/real_backend_demo.py](demos/real_backend_demo.py) reproduces it. **Result: 36 checks, 0
+failed.** (Earlier versions of this document said 37; the record has 36.) After the backend fixed
+mx-transcription#1, the run was repeated with the queued cancel as a check:
+[demos/2026-12-10-real-backend-run-after-fix.md](demos/2026-12-10-real-backend-run-after-fix.md),
+38 checks, 0 failed.
 
 | Scenario | Verified on the real stack |
 |---|---|
@@ -114,19 +117,26 @@ failed.**
 | Video | MP4 (stdio) and WebM (HTTP) completed, `has_video: true` |
 | `get_transcript` paging and time range | 3 text pieces of ≤ 400 characters joined to exactly the backend's 979-character text; segments 4 at a time with a cursor; a 20 to 35 s range returned only overlapping segments (also over HTTP) |
 | `get_artifact` SRT and VTT, both transports | Saved files and downloads matched the backend's listed size and SHA-256; Range requests returned 206; an existing file was not overwritten |
-| Cancellation | A 43-minute file cancelled while transcribing (13%) ended `cancelled`; `get_transcript` then gave `[not_ready]` |
+| Cancellation | A 43-minute file cancelled while transcribing (13%) ended `cancelled`; `get_transcript` then gave `[not_ready]`. After the backend fix, a job cancelled right after submitting, while queued, ended `cancelled` too |
 | Failures | A non-media file: `[invalid]` with the `unsupported_media` next action (stdio), and with its code in `check_upload` (HTTP); an unsupported language and an out-of-range option refused before upload; a path outside the roots and a local path over HTTP refused; a read-only token could not submit |
 | Admin | A no-op `configure_engines` with the admin key; `delete_transcription` of the demo's own cancelled jobs |
 | Logs | The servers' logs held no key, token, link, file name or transcript text |
 
 Observed on the real backend, and handled correctly by the server:
 
-- **A cancel accepted while the job is still `queued` doesn't stop it.** `POST .../cancel` answered
-  202 with `cancel_requested: true`, but the job then ran through preparing and transcribing and
-  completed (about 15 s for an 8.5-minute file), in both the demo and a direct API probe. A cancel
-  during transcribing worked within 3.5 s. The server reports what happened ("finished before the
-  cancellation reached it"). Filed as
-  [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
+- **A cancel accepted while the job was still `queued` didn't stop it** at `7b50f16`. `POST
+  .../cancel` answered 202 with `cancel_requested: true`, but the job then ran through preparing
+  and transcribing and completed (about 15 s for an 8.5-minute file), in both the demo and a direct
+  API probe. The server reported what happened ("finished before the cancellation reached it").
+  Filed as [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1); **fixed** in
+  `8c229eb` (merged as `dc9c5b2`). With the stack's two workers rebuilt from it, three direct
+  probes cancelled right after submitting all ended `cancelled` within 0.4 s (two had already
+  reached `running/preparing`, the case the bug lost), as did the same through this server over
+  stdio and in the repeated demo.
+- **A cancel during transcribing stops at the engine's next checkpoint**, so how long it takes
+  depends on where it lands: 3.5 s before the fix, then 7.1 s, 7.1 s and 2.9 s in three runs after
+  it, each stopping near 59 to 63% of an 8.5-minute file. The fix doesn't touch this; it is the
+  backend's documented best-effort cancellation.
 - After a job is deleted, the same Idempotency-Key makes a new job rather than an error.
 
 Behaviour tested only against the fake: lost replies and gateway errors during submission and
@@ -157,7 +167,10 @@ The test container and image were removed afterwards.
 Made on 2026-12-10, at the owner's request, after the baseline commit:
 
 - **The cancellation report** was filed as
-  [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
+  [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1), fixed by the backend in
+  `8c229eb`, and verified here after the stack's `cpu-worker` and `stt-worker` were rebuilt from it
+  (the API, databases and Temporal were not touched). The demo's queued cancel is now a check, and
+  the resubmit hint for a cancelled job no longer calls it "failed".
 - **Upload spooling**, off by default (`MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS`): over HTTP each upload
   is saved to a private temporary file and hashed, then found or submitted like a local file, so
   the same file through any link converges on one job ([decision-log.md D6](decision-log.md)).
@@ -214,10 +227,9 @@ Made on 2026-12-10, at the owner's request, after the baseline commit:
 
 ## Backend change requests for mx-transcription
 
-1. **Honour a cancel that arrives while the job is queued.** Today it is accepted (202,
-   `cancel_requested: true`) but the job runs to completion. Evidence above; filed, with the
-   likely cause (a cancellation swallowed while a status write is shielded), as
-   [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1).
+1. ~~**Honour a cancel that arrives while the job is queued.**~~ Done: filed as
+   [mx-transcription#1](https://github.com/geosp/mx-transcription/issues/1) and fixed in
+   `8c229eb`, verified against the rebuilt stack (above).
 2. **Filter the job list by source SHA-256** (for example `GET /api/v1/transcriptions?source_sha256=`).
    The reuse check and `check_upload`'s settlement would then be exact and cheap instead of a
    bounded scan.
@@ -247,7 +259,11 @@ mx-tts-mcp clone (`fa2fd6c`, clean), and mcp-service-kit (`8db0ecb`, `v0.3.0`) w
 untracked items it already had before this work (`.kilo/`,
 `docs/progressive-tool-discovery-review.md`, `plans/`). No commits, branches or pull requests
 were made in any of them, and nothing was pushed anywhere. One GitHub issue was opened in
-mx-transcription at the owner's request (the cancellation report above). The mx-transcription stack's
+mx-transcription at the owner's request (the cancellation report above). Later, the backend's owner fixed
+it and moved that checkout to `8c229eb` (clean); its `docs/openapi.json` is unchanged from the
+pin. At the owner's request, the stack's `cpu-worker` and `stt-worker` images were then rebuilt from
+that checkout and the two containers restarted, to verify the fix; nothing in the repository was
+changed. The mx-transcription stack's
 data changed only through its API during validation, as listed above.
 
 No formal implementation planning, design review or implementation review skill was invoked.
@@ -269,6 +285,6 @@ No formal implementation planning, design review or implementation review skill 
 | 11 | Secrets and transcript content out of logs and errors | Met |
 | 12 | Client and fake validated against the pinned contract | Met |
 | 13 | No ML, workflow, database or media library | Met (import guard and image check) |
-| 14 | Full flow validated against a real stack | Met (37 checks, 0 failed) |
+| 14 | Full flow validated against a real stack | Met (36 checks, 0 failed; 38 after the backend's cancellation fix) |
 | 15 | No reference project modified | Met |
 | 16 | No formal implementation or review skills invoked | Met |

@@ -35,7 +35,7 @@ def again(ref: str, wait_s: int = 60) -> str:
 def resubmit_hint(ref: str) -> str:
     return (
         "call transcribe_media again with the same file and settings and resubmit=true; it "
-        f"submits a new job beside the failed {ref}"
+        f"submits a new job and leaves {ref} as it is"
     )
 
 

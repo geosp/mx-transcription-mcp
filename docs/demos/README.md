@@ -4,7 +4,8 @@ Recorded runs of the server against a real mx-transcription stack.
 
 | Record | What it shows |
 |---|---|
-| [2026-12-10-real-backend-run.md](2026-12-10-real-backend-run.md) | Every scenario of the brief's real-backend validation, over stdio and Streamable HTTP: 37 checks, 0 failed |
+| [2026-12-10-real-backend-run.md](2026-12-10-real-backend-run.md) | Every scenario of the brief's real-backend validation, over stdio and Streamable HTTP, against mx-transcription `7b50f16`: 36 checks, 0 failed. A cancel while queued is recorded as an observation: the backend then ignored it (mx-transcription#1) |
+| [2026-12-10-real-backend-run-after-fix.md](2026-12-10-real-backend-run-after-fix.md) | The same run after the backend's workers were rebuilt with the fix for mx-transcription#1 (`8c229eb`): 38 checks, 0 failed, including a job cancelled while queued ending `cancelled` |
 
 ## Re-running
 

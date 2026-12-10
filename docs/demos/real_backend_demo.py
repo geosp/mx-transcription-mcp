@@ -10,7 +10,7 @@ The servers run as subprocesses exactly as a client would start them (the kit's 
 discovery: tools are reached through call_tool). The script prints a Markdown record of each step:
 the tool, its arguments, the reply's message and selected fields, and checks. Link tokens are
 redacted from the record; keys never enter it. The script creates transcriptions on the backend,
-and deletes only the cancelled one it made itself.
+and deletes only the cancelled ones it made itself.
 """
 
 from __future__ import annotations
@@ -250,11 +250,13 @@ async def stdio_part(output_dir: Path) -> dict[str, str]:
         deleted = await agent.call("delete_transcription", ref=long["ref"],
                                    confirm_ref=long["ref"])  # fmt: skip
         check(deleted["deleted"] == long["ref"], "the demo's cancelled job was deleted")
-        out("\nObservation (backend): a cancel that arrives while the job is still queued.")
-        early = await agent.call("transcribe_media", path=str(MEDIA / "long.mp3"))
+        out("\nA cancel sent right after submitting, while the job is still queued "
+            "(mx-transcription#1, fixed in 8c229eb). resubmit=true, so an earlier cancelled job "
+            "for the same file isn't returned instead.")  # fmt: skip
+        early = await agent.call("transcribe_media", path=str(MEDIA / "long.mp3"), resubmit=True)
+        check(not early["reused"], "a new job was submitted")
         raced = await agent.call("cancel_transcription", ref=early["ref"], wait_s=60)
-        out(f"\nresult: {raced['status']} (cancel_requested {raced.get('cancel_requested')}); "
-            "the server reports what the backend did")  # fmt: skip
+        check(raced["status"] == "cancelled", "a job cancelled while queued ends cancelled")
         await agent.call("delete_transcription", quiet=True, ref=early["ref"],
                          confirm_ref=early["ref"])  # fmt: skip
 
