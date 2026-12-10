@@ -47,7 +47,7 @@ def redact(text: str) -> str:
     text = re.sub(r"/(uploads|files)/[A-Za-z0-9_-]{20,}", r"/\1/<token>", text)
     for secret in SECRETS:
         text = text.replace(secret, "<secret>")
-    return text
+    return text.replace(str(MEDIA), "<media>")  # the local folder isn't part of the record
 
 
 def out(line: str = "") -> None:
