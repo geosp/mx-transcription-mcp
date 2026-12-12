@@ -87,7 +87,8 @@ tests and docs.
   279 in each after task 3.1; 278 in each after the impl-review round 1 fixes (the two in-process
   validator tests became one that compares the modes).
 - CI on PR #2, run 49012698320 (`d0c1e45`): both pytest steps (eager, then dynamic) green on
-  Python 3.12 and 3.13; `ci-ok` passed.
+  Python 3.12 and 3.13; `ci-ok` passed. After the review fixes, run 49016723965 (`d64cbee`):
+  the same, every job green.
 - The `[project]` dependency carries `mcp-service-kit>=0.4.0,<0.5`, which reaches the wheel's
   `Requires-Dist` for pip installs. uv doesn't check a git source against it (checked: a `>=0.5`
   range still locks 0.4.0), so the tag and `uv.lock` remain the pin for uv.
