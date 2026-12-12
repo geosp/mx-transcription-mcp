@@ -1,7 +1,9 @@
 """Dynamic tool discovery: the shipped mcp-service-kit default.
 
 The suite runs in the `--tool-discovery` mode (see conftest); these pin what a client sees in
-dynamic mode, and that eager mode still advertises the catalog.
+dynamic mode, and that eager mode still advertises the catalog. That a search entry equals the
+eager entry, and a proxied call the direct one, is checked on every transport in
+`test_tool_contracts.py`.
 Adapted from mx-tts-mcp `tests/test_tool_discovery.py` (fa2fd6c).
 """
 
@@ -78,16 +80,6 @@ async def test_search_finds_hidden_tools(
 ) -> None:
     result = await dynamic_client.call_tool("search_tools", {"query": query})
     assert tool in found_names(result)
-
-
-async def test_a_proxied_call_returns_exactly_what_a_direct_call_returned(
-    dynamic_client: Client[Any],
-) -> None:
-    proxied = await dynamic_client.call_tool(
-        "call_tool", {"name": "describe_backend", "arguments": {}}
-    )
-    direct = await dynamic_client.call_tool("describe_backend", {})
-    assert proxied.structured_content == direct.structured_content
 
 
 async def test_eager_mode_still_advertises_the_catalog(

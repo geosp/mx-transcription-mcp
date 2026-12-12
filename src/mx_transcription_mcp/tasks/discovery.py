@@ -25,7 +25,9 @@ from ..backend.models import (
     OptionSpec,
     SubmitFields,
 )
+from ..config import AppConfig
 from .common import TaskError
+from .transcripts import DEFAULT_CHARS, MAX_CHARS, MAX_SEGMENTS
 
 # The backend's own filename rules (mx-transcription `media/sniff.py::check_filename`).
 _UNSAFE_NAME_CHARS = ("/", "\\", "\x00")
@@ -208,6 +210,30 @@ def engine_view(engine: EngineOut) -> dict[str, Any]:
                 name: spec.model_dump(exclude_defaults=True) for name, spec in caps.options.items()
             },
         },
+    }
+
+
+def server_view(config: AppConfig, http: bool) -> dict[str, Any]:
+    """This server's own settings, as describe_backend reports them."""
+    mxt = config.mxt
+    return {
+        "transport": config.server.transport,
+        "files": (
+            "upload links (transcribe_media file_names) and download links"
+            if http
+            else f"local paths inside {len(mxt.file_roots)} configured root folder(s); "
+            "artifacts saved under the output folder"
+        ),
+        "max_wait_s": 60,
+        "transcript_limits": {
+            "max_segments_per_reply": MAX_SEGMENTS,
+            "default_chars_per_reply": DEFAULT_CHARS,
+            "max_chars_per_reply": MAX_CHARS,
+        },
+        "delete_tool": mxt.enable_delete_tools,
+        "admin_tool": mxt.enable_admin_tools,
+        "shared_visibility": "every client of this server shares one backend key and sees "
+        "every transcription",
     }
 
 

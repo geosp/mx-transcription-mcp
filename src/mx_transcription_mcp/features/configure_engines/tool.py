@@ -9,7 +9,8 @@ from fastmcp.tools import ToolResult
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
-from ...results import reply, tool_errors
+from ...replies import ConfigureEnginesReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.admin import configure_engines as configure
 
@@ -20,6 +21,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
 
     @context.tool(
         mcp,
+        output=ConfigureEnginesReply,
         annotations=ToolAnnotations(
             read_only_hint=False,
             destructive_hint=True,
@@ -41,11 +43,15 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         Affects every client of the backend and needs the backend admin key. Ask the user
         before calling it. Work already accepted keeps its engine.
         """
-        with tool_errors("configure_engines", unknown_outcome_check="describe_backend()"):
+        with tool_errors("configure_engines", unknown_outcome_check="describe_backend()") as call:
             async with context.backend.session(admin=True) as api:
                 result = await configure(api, enabled_engines, default_engine)
-        after = result["after"]
-        lines = [
-            f"Enabled: {', '.join(after['enabled_engines'])}. Default: {after['default_engine']}."
-        ]
-        return reply(lines, result, "Check engine state with describe_backend.")
+            after = result["after"]
+            lines = [
+                f"Enabled: {', '.join(after['enabled_engines'])}. "
+                f"Default: {after['default_engine']}."
+            ]
+            call.result = reply(
+                ConfigureEnginesReply, lines, result, "Check engine state with describe_backend."
+            )
+        return tool_result(call)

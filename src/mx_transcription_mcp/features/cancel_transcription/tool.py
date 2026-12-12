@@ -11,15 +11,17 @@ from pydantic import Field
 
 from ...backend.models import TranscriptionJob
 from ...backend.sse import wait_for_job
-from ...results import reply, tool_errors
+from ...replies import CancelTranscriptionReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext, WaitSeconds
 from ...tasks import refs
-from ...tasks.status import job_view, next_action
+from ...tasks.status import next_action, waited_view
 
 
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
+        output=CancelTranscriptionReply,
         annotations=ToolAnnotations(
             read_only_hint=False,
             destructive_hint=True,
@@ -40,7 +42,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         """
         with tool_errors(
             "cancel_transcription", unknown_outcome_check=f"get_work_status(ref={ref!r})"
-        ):
+        ) as call:
             job_id = refs.parse(ref)
             async with context.backend.session() as api:
                 job = await api.cancel_job(job_id)
@@ -51,15 +53,15 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                 waited = await wait_for_job(
                     api, job_id, wait_s=wait_s, on_update=on_update, first=job
                 )
-        fields = job_view(waited.job)
-        fields["waited_out"] = waited.timed_out
-        status = waited.job.status
-        if status == "cancelled":
-            line, action = f"{fields['ref']} is cancelled.", next_action(waited.job)
-        elif status == "complete":
-            line = f"{fields['ref']} finished before the cancellation reached it."
-            action = next_action(waited.job)
-        else:
-            line = f"Cancellation requested; {fields['ref']} is {status} ({waited.job.stage})."
-            action = f"Check it stopped with get_work_status(ref={fields['ref']!r}, wait_s=30)."
-        return reply([line], fields, action)
+            fields = waited_view(waited.job, waited.timed_out)
+            status = waited.job.status
+            if status == "cancelled":
+                line, action = f"{fields['ref']} is cancelled.", next_action(waited.job)
+            elif status == "complete":
+                line = f"{fields['ref']} finished before the cancellation reached it."
+                action = next_action(waited.job)
+            else:
+                line = f"Cancellation requested; {fields['ref']} is {status} ({waited.job.stage})."
+                action = f"Check it stopped with get_work_status(ref={fields['ref']!r}, wait_s=30)."
+            call.result = reply(CancelTranscriptionReply, [line], fields, action)
+        return tool_result(call)

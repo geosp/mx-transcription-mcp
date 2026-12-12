@@ -43,6 +43,11 @@ class Target:
         }
 
 
+def linked_view(target: Target, link: dict[str, Any]) -> dict[str, Any]:
+    """get_artifact's remote reply: the artifact and its download link."""
+    return {**target.view(), **link}
+
+
 def default_name(job: TranscriptionJob, fmt: str) -> str:
     """`<source stem>-<job id prefix>.<format>`, safe in a path and a URL."""
     stem = job.source.filename.rsplit(".", 1)[0] or "transcript"

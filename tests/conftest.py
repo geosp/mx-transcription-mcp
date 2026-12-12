@@ -24,6 +24,7 @@ from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
 from pydantic import SecretStr
 
+from mx_transcription_mcp.auth import TOOL_SCOPES
 from mx_transcription_mcp.backend.client import BackendClient
 from mx_transcription_mcp.config import AppConfig, MxtMcpConfig, ServerConfig
 from mx_transcription_mcp.server import MxtMCPServer
@@ -246,6 +247,20 @@ async def invoke(
     if tool not in DISCOVERY_TOOLS and await proxies(client):
         return await client.call_tool("call_tool", {"name": tool, "arguments": args}, **options)
     return await client.call_tool(tool, args, **options)
+
+
+async def visible_tools(client: Client[Any]) -> dict[str, dict[str, Any]]:
+    """The service tools a client can find, by name, as raw entries: listed in eager mode; in
+    dynamic mode, whatever `search_tools` returns for each tool's exact name."""
+    if await proxies(client):
+        found: dict[str, dict[str, Any]] = {}
+        for name in TOOL_SCOPES:
+            result = await client.call_tool("search_tools", {"query": name})
+            for entry in (result.structured_content or {}).get("result", []):
+                found[entry["name"]] = entry
+        return found
+    listed = (await client.list_tools_mcp()).model_dump(by_alias=True, mode="json")
+    return {t["name"]: t for t in listed["tools"] if t["name"] not in DISCOVERY_TOOLS}
 
 
 async def call(client: Client[Any], tool: str, **args: Any) -> dict[str, Any]:

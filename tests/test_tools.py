@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs
 
 from .conftest import (
+    Discovery,
     asgi_service_for,
     assert_serves,
     call,
@@ -24,6 +26,7 @@ from .conftest import (
     discovery_mode,
     invoke,
     mcp_client_for,
+    visible_tools,
 )
 from .fake_backend.app import FakeBackend, fake_audio, fake_video
 
@@ -94,15 +97,27 @@ async def test_the_stdio_catalog_and_its_annotations(
         assert tool.description and len(tool.description) < 1200
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("discovery", ["eager", "dynamic"])
 async def test_delete_and_admin_tools_appear_only_when_enabled(
-    fake: FakeBackend, tmp_path: Path, roots: Path
+    fake: FakeBackend, tmp_path: Path, roots: Path, discovery: Discovery, enabled: bool
 ) -> None:
-    service = asgi_service_for(fake, tmp_path, tool_discovery="eager", enable_admin_tools=True,
-                               enable_delete_tools=True)  # fmt: skip
+    service = asgi_service_for(fake, tmp_path, tool_discovery=discovery,
+                               enable_admin_tools=enabled, enable_delete_tools=enabled)  # fmt: skip
     async with mcp_client_for(service) as mcp:
-        tools = {tool.name: tool for tool in await mcp.list_tools()}
-    assert tools["delete_transcription"].annotations.destructive_hint is True
-    assert tools["configure_engines"].annotations.destructive_hint is True
+        tools = await visible_tools(mcp)
+        error = await call_error(mcp, "delete_transcription", ref="r", confirm_ref="r")
+    optional = {"delete_transcription", "configure_engines"}
+    assert set(tools) == READ_TOOLS | {
+        "get_artifact",
+        "transcribe_media",
+        "cancel_transcription",
+    } | (optional if enabled else set())
+    if enabled:
+        assert all(tools[name]["annotations"]["destructiveHint"] is True for name in optional)
+        assert error.startswith("[invalid] ")  # it ran
+    else:
+        assert "Unknown tool: 'delete_transcription'" in error
 
 
 # -- describe_backend -----------------------------------------------------------------------
@@ -386,6 +401,30 @@ async def test_list_is_bounded(client: Client[Any]) -> None:
     text = await call_error(client, "list_transcriptions", limit=500)
     assert text.startswith("1 validation error for call[list_transcriptions]\nlimit"), text
     assert "less than or equal to 50 " in text
+
+
+async def test_a_result_value_of_another_type_is_left_out(
+    client: Client[Any], fake: FakeBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="mx_transcription_mcp")
+    job = fake.add_job(status="complete")
+    result = fake.jobs[job]["result"]
+    result.update(language=3, segment_count="12", engine=7, warnings="abc", features=["x"])
+    ref = refs.make(job)
+    summary = (await call(client, "get_work_status", ref=ref))["result"]
+    assert not {"language", "segment_count", "warnings", "features"} & set(summary)
+    assert summary["engine"] == "faster-whisper" and summary["warning_count"] == 0
+    assert summary["word_count"] == result["word_count"]  # the values that fit stay
+    transcript = await call(client, "get_transcript", ref=ref)
+    assert not {"language", "segment_count"} & set(transcript["summary"])
+    listed = await call(client, "list_transcriptions")
+    assert "detected_language" not in listed["items"][0]
+    logged = {r.getMessage() for r in caplog.records if "left out" in r.getMessage()}
+    assert logged == {
+        "left out language, segment_count, engine, warnings, features from a reply: "
+        "unexpected type",
+        "left out detected_language from a reply: unexpected type",
+    }
 
 
 # -- get_transcript -------------------------------------------------------------------------

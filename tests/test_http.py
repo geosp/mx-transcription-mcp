@@ -42,6 +42,7 @@ from .conftest import (
     free_port,
     invoke,
     proxies,
+    visible_tools,
 )
 from .fake_backend.app import FakeBackend, fake_audio
 
@@ -193,13 +194,15 @@ async def test_tools_need_their_scope(
     http_server: HttpServer, fake: FakeBackend, who: str, tool: str, args: dict[str, Any]
 ) -> None:
     async with http_server.client(who) as mcp:
-        names = {t.name for t in await mcp.list_tools()}
+        names = set(await visible_tools(mcp))
         error = await call_error(mcp, tool, **args)
+        result = await invoke(mcp, tool, args, raise_on_error=False)
         refused = f"Unknown tool: '{tool}'"
         if await proxies(mcp):  # the refusal came back through call_tool
             refused = f"Error calling tool 'call_tool': {refused}"
-    assert tool not in names  # hidden from a client that can't call it
+    assert tool not in names  # hidden from a client that can't call it, listed or searched
     assert error == refused
+    assert result.is_error and result.structured_content is None  # not from a tool body: no code
     assert fake.writes() == [] and set(fake.requests) <= {("GET", "/api/v1/version")}
 
 
@@ -256,17 +259,17 @@ async def test_a_revoked_token_stops_working(http_server: HttpServer) -> None:
     assert response.status_code == 401
 
 
+@pytest.mark.parametrize("discovery", ["eager", "dynamic"])
 async def test_no_auth_serves_only_read_tools(
-    fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path
+    fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path, discovery: Discovery
 ) -> None:
     port = free_port()
-    # Pinned to eager: it checks the advertised catalog.
-    config = http_config(tmp_path, live_fake.url, api_key, port, auth=False, discovery="eager",
+    config = http_config(tmp_path, live_fake.url, api_key, port, auth=False, discovery=discovery,
                          enable_delete_tools=True)  # fmt: skip
     app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
     with LiveServer(app, port=port) as live:
         async with Client(f"{live.url}/mcp") as mcp:
-            names = {t.name for t in await mcp.list_tools()}
+            names = set(await visible_tools(mcp))
             assert (await call(mcp, "describe_backend"))["api_version"] == "v1"
             error = await call_error(mcp, "transcribe_media", file_names=["a.mp3"])
     assert names == {"describe_backend", "get_work_status", "list_transcriptions",

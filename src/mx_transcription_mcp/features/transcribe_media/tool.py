@@ -13,13 +13,13 @@ from ...backend.errors import Category
 from ...backend.models import TranscriptionJob
 from ...backend.sse import wait_for_job
 from ...files.paths import resolve_input
-from ...results import UploadProgress, reply, tool_errors
+from ...replies import TranscribeMediaLinkReply, TranscribeMediaLocalReply
+from ...results import UploadProgress, reply, tool_errors, tool_result
 from ...service import ServiceContext, WaitSeconds
-from ...tasks import refs
 from ...tasks.common import TaskError
 from ...tasks.discovery import check_media_name, check_submission
-from ...tasks.status import job_view, next_action
-from ...tasks.transcribe import submit_local
+from ...tasks.status import next_action
+from ...tasks.transcribe import submit_local, submitted_view
 
 Format = Literal["json", "txt", "srt", "vtt"]
 
@@ -27,6 +27,7 @@ Format = Literal["json", "txt", "srt", "vtt"]
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
+        output=TranscribeMediaLinkReply if context.http else TranscribeMediaLocalReply,
         annotations=ToolAnnotations(
             read_only_hint=False,
             destructive_hint=False,
@@ -94,7 +95,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         for get_work_status, get_transcript and get_artifact. Over a remote server it returns
         an upload link instead, for the user to upload the files.
         """
-        with tool_errors("transcribe_media"):
+        with tool_errors("transcribe_media") as call:
             context.refuse_local_path(path)
             async with context.backend.session() as api:
                 checked = await check_submission(
@@ -126,14 +127,15 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                         f"Engine {fields.engine}, language {fields.language or 'auto'}, "
                         f"formats {', '.join(fields.formats)}.",
                     ]
-                    structured = {**link, "request": fields.model_dump()}
-                    return reply(
+                    call.result = reply(
+                        TranscribeMediaLinkReply,
                         lines,
-                        structured,
+                        link,
                         "Give the user the link or the curl command; it needs no token, so share "
                         "it with care. Then call check_upload(upload_id="
                         f"{link['upload_id']!r}, wait_s=60).",
                     )
+                    return tool_result(call)
                 if file_names:
                     raise TaskError(
                         Category.INVALID,
@@ -164,28 +166,21 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                 waited = await wait_for_job(
                     api, outcome.job.id, wait_s=wait_s, on_update=on_update, first=outcome.job
                 )
-        job = waited.job
-        fields_out = job_view(job)
-        fields_out.update(
-            reused=outcome.reused,
-            replayed=outcome.replayed,
-            uploads=outcome.uploads,
-            waited_out=waited.timed_out,
-        )
-        if outcome.resubmitted_after:
-            fields_out["resubmitted_after"] = refs.make(outcome.resubmitted_after)
-        if outcome.warnings:
-            fields_out["warnings"] = outcome.warnings
-        how = (
-            "an identical earlier transcription"
-            if outcome.reused
-            else "the original transcription (the backend recognised the request)"
-            if outcome.replayed
-            else "a new transcription"
-        )
-        line = f"{fields_out['ref']}: {how}, {job.status}"
-        if job.status in ("queued", "running"):
-            line += f" ({job.stage}, {job.progress:.0%})"
-        if job.error is not None:
-            line += f". Error {job.error.code}: {fields_out['error']['message']}"
-        return reply([line + "."], fields_out, next_action(job))
+            job = waited.job
+            fields_out = submitted_view(outcome, job, waited.timed_out)
+            how = (
+                "an identical earlier transcription"
+                if outcome.reused
+                else "the original transcription (the backend recognised the request)"
+                if outcome.replayed
+                else "a new transcription"
+            )
+            line = f"{fields_out['ref']}: {how}, {job.status}"
+            if job.status in ("queued", "running"):
+                line += f" ({job.stage}, {job.progress:.0%})"
+            if job.error is not None:
+                line += f". Error {job.error.code}: {fields_out['error']['message']}"
+            call.result = reply(
+                TranscribeMediaLocalReply, [line + "."], fields_out, next_action(job)
+            )
+        return tool_result(call)

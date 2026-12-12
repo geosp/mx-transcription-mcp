@@ -9,7 +9,8 @@ from fastmcp.tools import ToolResult
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
-from ...results import reply, tool_errors
+from ...replies import DeleteTranscriptionReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.admin import delete_transcription as delete
 
@@ -20,6 +21,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
 
     @context.tool(
         mcp,
+        output=DeleteTranscriptionReply,
         annotations=ToolAnnotations(
             read_only_hint=False,
             destructive_hint=True,
@@ -41,7 +43,9 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         """
         with tool_errors(
             "delete_transcription", unknown_outcome_check=f"get_work_status(ref={ref!r})"
-        ):
+        ) as call:
             async with context.backend.session() as api:
                 result = await delete(api, ref, confirm_ref)
-        return reply([f"Deleted {result['deleted']}."], result, "Nothing more to do.")
+            lines = [f"Deleted {result['deleted']}."]
+            call.result = reply(DeleteTranscriptionReply, lines, result, "Nothing more to do.")
+        return tool_result(call)
