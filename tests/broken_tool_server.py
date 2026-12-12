@@ -1,9 +1,11 @@
 """A test-only server: this server's own app plus one typed tool whose reply breaks its schema.
 
-It is built exactly as the real server is (`create_main_with_modes` over `MxtMCPServer`, whose
+It starts as the real server does (`create_main_with_modes` over `MxtMCPServer`, whose
 `create_mcp_app()` adds the kit's output validator after the service's tools), so the validator
-wraps the broken tool as it will wrap every typed tool. Run it as
-`python -m tests.broken_tool_server --mode stdio` for the stdio probe.
+sits where it will for this server's typed tools. The tool itself is minimal: a plain function
+with an explicit `output_schema`, added without a scope check; tools shaped like the real ones
+(`ToolResult` handlers registered through the service context) come with the typed replies.
+Run it as `python -m tests.broken_tool_server --mode stdio` for the stdio probe.
 """
 
 from __future__ import annotations
@@ -25,10 +27,12 @@ SCHEMA: dict[str, Any] = {
     "required": ["count"],
 }
 BROKEN: dict[str, Any] = {"count": "three"}  # a string where the schema wants an integer
+RUNS: list[str] = []  # one entry per run of the tool, in this process
 
 
 def broken_reply() -> dict[str, Any]:
     """Return a reply that breaks this tool's own output schema."""
+    RUNS.append(BROKEN_TOOL)
     return dict(BROKEN)
 
 

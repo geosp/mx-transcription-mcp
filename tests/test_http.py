@@ -40,6 +40,8 @@ from .conftest import (
     call_error,
     discovery_mode,
     free_port,
+    invoke,
+    proxies,
 )
 from .fake_backend.app import FakeBackend, fake_audio
 
@@ -193,8 +195,11 @@ async def test_tools_need_their_scope(
     async with http_server.client(who) as mcp:
         names = {t.name for t in await mcp.list_tools()}
         error = await call_error(mcp, tool, **args)
+        refused = f"Unknown tool: '{tool}'"
+        if await proxies(mcp):  # the refusal came back through call_tool
+            refused = f"Error calling tool 'call_tool': {refused}"
     assert tool not in names  # hidden from a client that can't call it
-    assert f"Unknown tool: '{tool}'" in error  # direct, or after call_tool's prefix
+    assert error == refused
     assert fake.writes() == [] and set(fake.requests) <= {("GET", "/api/v1/version")}
 
 
@@ -512,9 +517,10 @@ async def test_no_secret_in_replies_or_logs(
             ("configure_engines", {"default_engine": "faster-whisper"}),
             ("describe_backend", {}),
         ]:
-            result = await mcp.call_tool(tool, args)
+            result = await invoke(mcp, tool, args)
             structured[tool] = result.structured_content
-            texts.append(json.dumps(result.structured_content) + result.content[0].text)
+            texts.append(json.dumps(result.structured_content))
+            texts.extend(getattr(block, "text", "") for block in result.content)
         texts.append(await call_error(mcp, "get_work_status", ref="bad"))
     download_token = structured["get_artifact"]["download_url"].split("/")[-2]
     everything = "\n".join(texts)

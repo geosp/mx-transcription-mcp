@@ -14,7 +14,7 @@ from fastmcp import Client
 import mx_transcription_mcp.backend.sse as sse
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import call
+from .conftest import call, invoke
 from .fake_backend.app import FakeBackend, fake_audio
 
 EVENTS = ("GET", "/api/v1/transcriptions/{job_id}/events")
@@ -32,9 +32,10 @@ async def test_transcribe_and_wait_follows_sse_to_complete(
     async def on_progress(progress: float, total: float | None, message: str | None) -> None:
         seen.append((progress, message))
 
-    result = await live_client.call_tool(
-        "transcribe_media", {"path": str(path), "wait_s": 10}, progress_handler=on_progress
-    )
+    result = await invoke(
+        live_client, "transcribe_media", {"path": str(path), "wait_s": 10},
+        progress_handler=on_progress,
+    )  # fmt: skip
     out = result.structured_content
     assert out is not None and out["status"] == "complete" and out["waited_out"] is False
     assert EVENTS in fake.requests

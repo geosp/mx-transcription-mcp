@@ -45,6 +45,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )  # fmt: skip
 
 
+def pytest_report_header(config: pytest.Config) -> str:
+    return f"tool discovery: {config.getoption('--tool-discovery')}"
+
+
 def pytest_configure(config: pytest.Config) -> None:
     global _discovery
     _discovery = config.getoption("--tool-discovery")
@@ -70,6 +74,25 @@ def assert_serves(mode: Discovery, listed: set[str]) -> None:
 def clean_env() -> dict[str, str]:
     """This process's environment without the server's settings, for a server subprocess."""
     return {k: v for k, v in os.environ.items() if not k.startswith(("MCP_", "MX_TRANSCRIPTION"))}
+
+
+def server_env(
+    backend_url: str,
+    api_key: str | None = None,
+    discovery: Discovery | Literal["shipped"] | None = None,
+) -> dict[str, str]:
+    """The environment for a server subprocess on the backend at `backend_url`.
+
+    `MCP_TOOL_DISCOVERY` is the `--tool-discovery` mode unless `discovery` pins one; "shipped"
+    leaves it unset to check the shipped default. (The server loads a repo-root `.env`, so one
+    that sets the variable still applies then.)
+    """
+    env = clean_env() | {"MX_TRANSCRIPTION_MCP_BACKEND_URL": backend_url}
+    if api_key is not None:
+        env["MX_TRANSCRIPTION_MCP_BACKEND_API_KEY"] = api_key
+    if discovery != "shipped":
+        env["MCP_TOOL_DISCOVERY"] = discovery or discovery_mode()
+    return env
 
 
 @pytest.fixture
@@ -211,12 +234,18 @@ async def proxies(client: Client[Any]) -> bool:
     return _proxies[client]
 
 
-async def invoke(client: Client[Any], tool: str, args: dict[str, Any]) -> CallToolResult:
+async def invoke(
+    client: Client[Any], tool: str, args: dict[str, Any], **options: Any
+) -> CallToolResult:
     """Call a service tool the way the connected server serves it: directly in eager mode, through
-    the kit's `call_tool` in dynamic mode. The kit's own tools are always called directly."""
+    the kit's `call_tool` in dynamic mode. The kit's own tools are always called directly.
+
+    `options` go to `Client.call_tool` (`progress_handler`, `raise_on_error`, ...). Tests call
+    service tools through this, not `client.call_tool`, so the dynamic run takes the proxy path.
+    """
     if tool not in DISCOVERY_TOOLS and await proxies(client):
-        return await client.call_tool("call_tool", {"name": tool, "arguments": args})
-    return await client.call_tool(tool, args)
+        return await client.call_tool("call_tool", {"name": tool, "arguments": args}, **options)
+    return await client.call_tool(tool, args, **options)
 
 
 async def call(client: Client[Any], tool: str, **args: Any) -> dict[str, Any]:

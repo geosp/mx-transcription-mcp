@@ -9,8 +9,9 @@ With its default Docker Compose stack the API is at `http://127.0.0.1:8020` and 
 ```bash
 git clone <this repository> mx-transcription-mcp
 cd mx-transcription-mcp
-uv sync                     # Python 3.12; mcp-service-kit comes from its v0.3.0 tag
+uv sync                     # Python 3.12; mcp-service-kit comes from its v0.4.0 tag
 uv run pytest -q            # optional: the suite runs against a fake backend, no stack needed
+uv run pytest -q --tool-discovery dynamic   # the same suite in the shipped discovery mode
 ```
 
 ## Use it locally over stdio

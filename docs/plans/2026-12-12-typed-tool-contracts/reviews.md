@@ -46,3 +46,36 @@ Reports: `docs/reviews/2026-12-12-typed-tool-contracts/raw/design-review-01-*.md
 
 ## 2026-12-12 · approved · plan
 Approved by the owner after design-review round 1 (passed: every Blocker and Major fixed or contested). The owner declined the optional round 2. Phases 01, 02 and 03 are approved with the plan: each one's design review passed.
+
+## 2026-12-12 · impl-review · phase 01 · round 1 · passed
+Diff base: `0461b2e` (phase `base:`), working tree included.
+Reviewers: contract ✅ · failure ✅ · scope ✅ (reports in `docs/reviews/2026-12-12-typed-tool-contracts/raw/impl-review-phase01-r1-*.md`)
+
+| ID | Sev | Lens | Finding | Resolution |
+| --- | --- | --- | --- | --- |
+| I1 | Major | contract, failure, scope | R11, D7: `test_sse.py:35`, `test_guards.py:97`, `test_http.py:515` call tools directly, so progress and the secrets checks never go through `call_tool` in the dynamic run | fixed: `tests/conftest.py::invoke` passes call options; `test_sse.py`, `test_guards.py`, `test_http.py` call through it (a broken proxy branch fails all three in the dynamic run) |
+| I2 | Major | contract | R11, D7: nothing fails in the dynamic run if `invoke()` stops routing through `call_tool` | fixed: `tests/test_tools.py::test_the_in_process_server_serves_the_option_mode` (records the name sent per mode); `tests/test_http.py::test_tools_need_their_scope` (exact refusal per mode); both fail with routing removed |
+| I3 | Nit | contract, failure, scope | R14: notes.md#d1 "changes nothing" compared eager only; kit 0.4.0's exact-name search changes dynamic search | fixed: notes.md#d1 (eager-only comparison; exact-name search is the intended dynamic change, R5) |
+| I4 | Nit | contract, failure, scope | 2.2: the recorded 275/275 predates task 3.1; the final 279 is unrecorded | fixed: notes.md#d1 (counts after 2.1, 3.1 and these fixes) |
+| I5 | Nit | contract, failure, scope | 2.3: the CI evidence is not recorded | fixed: notes.md#d1 (run 49012698320) |
+| I6 | Nit | contract, scope | 2.1: smoke tests compare with `discovery_mode()`, not the option itself | fixed: `test_the_in_process_server_serves_the_option_mode` asserts the stored mode equals the option (fails when the option isn't stored) |
+| I7 | Nit | contract, scope | D7: `StdioSession` has no mode default; stdio env built twice, handshake three times | fixed: `tests/conftest.py::server_env` sets the option's mode by default ("shipped" opts out); `StdioSession.initialize()`; used by every server subprocess |
+| I8 | Nit | contract | D7: "never wrap the kit's tools" is tested for `call_tool` only | fixed: by I2's test (`search_tools` and `get_instructions` go direct; fails when they are wrapped) |
+| I9 | Nit | contract, failure, scope | D7: `test_tools_need_their_scope`'s listing check is vacuous in the dynamic run | fixed: by I2's exact refusal per mode; hiding from search stays in the pinned dynamic scope test |
+| I10 | Nit | contract | D7: `test_tools.py:367` `"50" in text` also matches the echoed `500` | fixed: `tests/test_tools.py::test_list_is_bounded` asserts the `limit` refusal and its bound |
+| I11 | Nit | contract | D7: says "assert the category", but framework refusals carry none | accepted: framework refusals carry no category (notes.md#d6); the assertions pin which refusal |
+| I12 | Nit | contract, failure, scope | D6, 3.1: the validator test doesn't pin message == text block, cross-mode identity, or a single tool run | fixed: `tests/test_output_validation.py` (text equals `message`; modes compared; one tool run each, fails when the tool runs twice) |
+| I13 | Nit | contract, scope | D2, 3.1: the broken tool isn't D2-shaped or scoped; its docstring overstates what it shows | fixed: `tests/broken_tool_server.py` docstring; accepted: a tool shaped like the real ones is phase 02 task 2.1 |
+| I14 | Nit | contract, scope | R10: `--no-auth` is checked in eager mode only | accepted: R10 (phase 02) covers the access rules in both modes |
+| I15 | Nit | contract | 2.1: `test_guards.py:229` hardcodes the discovery tool set | fixed: `tests/test_guards.py` uses `DISCOVERY_TOOLS` |
+| I16 | Nit | contract | 3.1: `request(mode)` re-implements the `call_tool` wrapping | accepted: it builds raw JSON-RPC params for the stdio session; `invoke()` needs a FastMCP client |
+| I17 | Nit | contract | D1: getting-started still says kit v0.3.0; docs show only the eager pytest run | fixed: `docs/getting-started.md` (v0.4.0, dynamic run), `README.md` (dynamic run) |
+| I18 | Nit | contract, failure, scope | R11: the dynamic CI step is skipped when the eager step fails | fixed: `.github/workflows/ci.yml` dynamic step `if: ${{ !cancelled() }}` |
+| I19 | Nit | contract, scope | 2.1: `test_a_refused_start_exits_non_zero` gets no `MCP_TOOL_DISCOVERY` | fixed: `tests/test_http_process.py::test_a_refused_start_exits_non_zero` uses `server_env` |
+| I20 | Nit | failure | R11: `test_deletion_while_waiting` timing in dynamic mode (extra list and catalog scan inside the 0.3 s window) | accepted: the extra work is milliseconds against a 300 ms window; both CI runs green |
+| I21 | Nit | failure | D7: the stdout test's "stays unset" comment is wrong when a repo-root `.env` sets it (`load_dotenv`) | fixed: `tests/conftest.py::server_env` docstring states the `.env` caveat |
+| I22 | Nit | failure | `StdioSession.close()` timeout masks the test's assertion; `request()` times out without stderr (pre-existing) | accepted: pre-existing harness behavior, not changed by this phase |
+| I23 | Nit | failure | `free_port` race between two concurrent local runs (pre-existing) | accepted: pre-existing; a clash fails with a 401, never a false pass |
+| I24 | Nit | failure | D7: exact pydantic-text prefixes are brittle to a wording change | accepted: the lock and the `<4.3` cap pin the wording; a change fails loudly on upgrade |
+| I25 | Nit | failure | D1: the `[project]` dependency `mcp-service-kit` has no version range; `[tool.uv.sources]` applies only at the root | fixed: `pyproject.toml` `mcp-service-kit>=0.4.0,<0.5` (in the wheel's Requires-Dist; uv itself relies on the tag and lock, notes.md#d1) |
+| I26 | Nit | failure | 2.1: no report header names the mode; `--lf` is shared across modes | fixed: `tests/conftest.py::pytest_report_header` names the mode |

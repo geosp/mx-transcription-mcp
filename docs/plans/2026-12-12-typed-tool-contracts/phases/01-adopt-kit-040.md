@@ -1,12 +1,12 @@
 ---
 phase: 1
 title: Adopt kit v0.4.0 in both discovery modes
-status: in-progress
+status: impl-reviewed
 branch: feat/1-typed-tool-contracts
 base: 0461b2e0466e514adeb97e9ed7d057c80a901ef0
 delivers: [R11, R14]
 design_review: { status: passed, rounds: 1, last: 2026-12-12 }
-impl_review: { status: none, rounds: 0, last: null }
+impl_review: { status: passed, rounds: 1, last: 2026-12-12 }
 approved: 2026-12-12
 ---
 
@@ -39,7 +39,7 @@ recorded, all before any tool gains a schema.
 - [x] 2.2 Run the whole suite in both modes before any schema lands; this is the kit's eager
   pre-check, which here shows the untyped upgrade changes nothing (R14). Verify: both runs green;
   test counts and date recorded in notes.md#d1.
-- [ ] 2.3 Add a second `pytest -q --tool-discovery dynamic` step to the CI `checks` job (R11).
+- [x] 2.3 Add a second `pytest -q --tool-discovery dynamic` step to the CI `checks` job (R11).
   Verify: CI green on the PR with both steps listed, on Python 3.12 and 3.13.
 
 ### 3. The validator, observed

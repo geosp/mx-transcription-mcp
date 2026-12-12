@@ -60,6 +60,7 @@ Then ask the agent to transcribe a file in `~/Recordings`.
 ```bash
 uv sync
 uv run pytest -q            # against a stateful fake backend validated against the pinned contract
+uv run pytest -q --tool-discovery dynamic   # the same suite in the shipped discovery mode (CI runs both)
 uv run ruff check && uv run ruff format --check
 uv run mypy                 # strict, over src, tests and the demo driver
 ```

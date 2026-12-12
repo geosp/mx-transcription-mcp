@@ -19,7 +19,7 @@ from fastmcp import Client
 
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import LiveServer, assert_serves, call, clean_env, discovery_mode, free_port
+from .conftest import LiveServer, assert_serves, call, discovery_mode, free_port, server_env
 from .fake_backend.app import FakeBackend, fake_audio
 from .test_http import write_tokens
 
@@ -57,12 +57,9 @@ def wait_for_port(port: int, process: subprocess.Popen[str], timeout: float = 20
 def server(fake: FakeBackend, live_fake: LiveServer, tmp_path: Path) -> Iterator[Server]:
     port = free_port()
     tokens = write_tokens(tmp_path / "tokens.json")
-    env = clean_env() | {
-        "MX_TRANSCRIPTION_MCP_BACKEND_URL": live_fake.url,
-        "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY": fake.api_key,
+    env = server_env(live_fake.url, fake.api_key) | {
         "MX_TRANSCRIPTION_MCP_TOKENS_FILE": str(tmp_path / "tokens.json"),
         "MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL": f"http://127.0.0.1:{port}",
-        "MCP_TOOL_DISCOVERY": discovery_mode(),
     }
     process = subprocess.Popen(
         [sys.executable, "-m", "mx_transcription_mcp.server", "--mode", "http", "--port",
@@ -125,7 +122,7 @@ async def test_loopback_bind_and_curl_transfers(
 
 
 def test_a_refused_start_exits_non_zero(tmp_path: Path) -> None:
-    env = clean_env() | {"MX_TRANSCRIPTION_MCP_BACKEND_URL": "http://127.0.0.1:9"}
+    env = server_env("http://127.0.0.1:9")
     out = subprocess.run(
         [sys.executable, "-m", "mx_transcription_mcp.server", "--mode", "http",
          "--port", str(free_port())],

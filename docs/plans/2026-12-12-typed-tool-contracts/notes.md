@@ -80,8 +80,17 @@ tests and docs.
   caches: none exist (`grep -rni "middleware\|cach" src/` finds no middleware and no cache).
 - Adopted 2026-12-12 (phase 01): `uv lock --check` passes with kit `0.4.0 @ a90a076` and
   `fastmcp 4.2.8`; `grep -rniE "middleware|cach" src/` still finds nothing. The untyped upgrade
-  changes nothing: 271 passed on kit 0.3.0 and on 0.4.0 (eager). With the `--tool-discovery`
-  switch and its 4 harness smoke tests: eager 275 passed, dynamic 275 passed.
+  changes nothing the suite observes: 271 passed on kit 0.3.0 and on 0.4.0 (eager). That
+  comparison ran in eager mode only. Kit 0.4.0's other change acts in dynamic mode: `search_tools`
+  now lists an exactly named tool first. It is intended, and R5's tests (phase 02) pin it.
+- Phase 01's suite, 2026-12-12: 275 passed in each mode after task 2.1 (4 harness smoke tests);
+  279 in each after task 3.1; 278 in each after the impl-review round 1 fixes (the two in-process
+  validator tests became one that compares the modes).
+- CI on PR #2, run 49012698320 (`d0c1e45`): both pytest steps (eager, then dynamic) green on
+  Python 3.12 and 3.13; `ci-ok` passed.
+- The `[project]` dependency carries `mcp-service-kit>=0.4.0,<0.5`, which reaches the wheel's
+  `Requires-Dist` for pip installs. uv doesn't check a git source against it (checked: a `>=0.5`
+  range still locks 0.4.0), so the tag and `uv.lock` remain the pin for uv.
 - Observed while tightening the error assertions: a schema refusal (`limit=201`) has the same
   text direct and through `call_tool`, but a hidden or unknown tool's does not: direct
   `Unknown tool: 'x'`, proxied `Error calling tool 'call_tool': Unknown tool: 'x'`. The text

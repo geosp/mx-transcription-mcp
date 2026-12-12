@@ -22,8 +22,8 @@ from .conftest import (
     call,
     call_error,
     discovery_mode,
+    invoke,
     mcp_client_for,
-    proxies,
 )
 from .fake_backend.app import FakeBackend, fake_audio, fake_video
 
@@ -44,9 +44,29 @@ def annotations_of(tool: Any) -> ToolAnnotations:
     return annotations
 
 
-async def test_the_in_process_server_serves_the_option_mode(client: Client[Any]) -> None:
-    assert_serves(discovery_mode(), {t.name for t in await client.list_tools()})
-    assert await proxies(client) is (discovery_mode() == "dynamic")  # call() routes to match
+async def test_the_in_process_server_serves_the_option_mode(
+    client: Client[Any], pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mode = discovery_mode()
+    assert mode == pytestconfig.getoption("--tool-discovery")  # the option reached the harnesses
+    assert_serves(mode, {t.name for t in await client.list_tools()})
+    # invoke() (under call() and call_error()) sends a service tool through call_tool exactly
+    # when the server serves dynamic discovery, and never wraps the kit's own tools.
+    sent: list[str] = []
+    real_call = client.call_tool
+
+    async def spy(name: str, arguments: dict[str, Any] | None = None, **options: Any) -> Any:
+        sent.append(name)
+        return await real_call(name, arguments, **options)
+
+    monkeypatch.setattr(client, "call_tool", spy)
+    await invoke(client, "describe_backend", {})
+    if mode == "dynamic":
+        await invoke(client, "search_tools", {"query": "describe_backend"})
+        await invoke(client, "get_instructions", {})
+        assert sent == ["call_tool", "search_tools", "get_instructions"]
+    else:
+        assert sent == ["describe_backend"]
 
 
 # Catalog tests read the advertised list, so they pin eager mode.
@@ -364,7 +384,8 @@ async def test_list_pages_and_filters(client: Client[Any], fake: FakeBackend) ->
 
 async def test_list_is_bounded(client: Client[Any]) -> None:
     text = await call_error(client, "list_transcriptions", limit=500)
-    assert "50" in text
+    assert text.startswith("1 validation error for call[list_transcriptions]\nlimit"), text
+    assert "less than or equal to 50 " in text
 
 
 # -- get_transcript -------------------------------------------------------------------------

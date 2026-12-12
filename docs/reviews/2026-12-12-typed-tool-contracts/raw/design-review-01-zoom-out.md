@@ -8,7 +8,7 @@ I could not check claims about kit v0.4.0 itself, because only v0.3.0 is install
 
 **M1. Error handling (D6, Phase 02 task 3.1, R8): most tools build their reply outside `tool_errors`, so builder failures skip the envelope and leak the exception message.**
 - **Where the reply is built today.** In 9 of 10 tools, the reply is built after the `with tool_errors(...)` block, in code that maps no errors:
-  - `/home/geo/develop/mx-transcription-mcp/src/mx_transcription_mcp/features/get_transcript/tool.py`: `with` at line 82; summary, text and `reply()` at lines 96-127.
+  - `src/mx_transcription_mcp/features/get_transcript/tool.py`: `with` at line 82; summary, text and `reply()` at lines 96-127.
   - `transcribe_media/tool.py`: line 97, then `job_view(job)` at lines 167-191.
   - `cancel_transcription/tool.py`: lines 41 → 54-65.
   - The same pattern holds in `get_work_status`, `list_transcriptions`, `describe_backend`, `configure_engines`, `delete_transcription`, `check_upload`, and stdio `get_artifact`.
@@ -20,7 +20,7 @@ I could not check claims about kit v0.4.0 itself, because only v0.3.0 is install
 - **Fix:** state that each reply is built inside the guarded block, or that the guard wraps the whole handler. Add a test where a reply builder raises, expecting `server_error` and no leaked value.
 
 **M2. Result summary (D5, Phase 02 task 1.2): typing it in the backend client is stricter than the pinned backend contract, and one off-shape job can break list pages.**
-- **The pinned contract leaves `result` open.** It declares `TranscriptionJobOut.result` as `{"additionalProperties": true, "type": "object"}` (`/home/geo/develop/mx-transcription-mcp/tests/contract/openapi.json`). The client parses it as `dict[str, Any]` (`backend/models.py:156`).
+- **The pinned contract leaves `result` open.** It declares `TranscriptionJobOut.result` as `{"additionalProperties": true, "type": "object"}` (`tests/contract/openapi.json`). The client parses it as `dict[str, Any]` (`backend/models.py:156`).
 - **"Fails at the backend boundary as `backend_incompatible`" means the parse of every job fails.** That includes list pages:
   - **`list_transcriptions`:** one historic or off-shape job fails the whole page. The list is parsed in one call (`tasks/status.py:210`), and `parse_reply` rejects the whole body (`backend/client.py:358-366`).
   - **Reuse scan:** `find_identical` lists up to 200 jobs and silently returns `None` on any `BackendError` (`tasks/transcribe.py:95-100`). The re-upload-avoiding scan in `transcribe_media`, spooled uploads and `check_upload` settling would quietly stop working.
@@ -43,7 +43,7 @@ I could not check claims about kit v0.4.0 itself, because only v0.3.0 is install
 - **It doesn't say what a rollback ships as.** The `v0.2.0` tag is immutable once consumers pin it, and the untyped baseline has no tag to fall back to (notes.md#d9).
 - **It doesn't separate the two kinds of deployment:**
   - **stdio consumers:** they pin a tag, so rollback means the consumer re-pins.
-  - **The HTTP container:** the operator redeploys. A restart "only drops open upload and download links" (`/home/geo/develop/mx-transcription-mcp/docs/deployment.md:3-4`), so deploy and roll back when no uploads are in flight.
+  - **The HTTP container:** the operator redeploys. A restart "only drops open upload and download links" (`docs/deployment.md:3-4`), so deploy and roll back when no uploads are in flight.
 - **It offers no fix-forward.** The most likely production failure is a real reply the fake backend never produced, turning a success into `output_validation_failed` after the tool already ran. A `v0.2.x` patch that loosens the model is the realistic response.
 - **Fix:** name the fix-forward path and the consumer re-pin target.
 

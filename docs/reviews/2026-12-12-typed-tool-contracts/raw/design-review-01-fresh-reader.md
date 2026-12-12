@@ -1,4 +1,4 @@
-I reviewed `/home/geo/develop/mx-transcription-mcp/docs/plans/2026-12-12-typed-tool-contracts/plan.md`. I opened no other file. In Pass 1 I read lines 1-41 and stopped where "## Why" begins; the Summary is lines 15-33, including the mermaid diagram.
+I reviewed `docs/plans/2026-12-12-typed-tool-contracts/plan.md`. I opened no other file. In Pass 1 I read lines 1-41 and stopped where "## Why" begins; the Summary is lines 15-33, including the mermaid diagram.
 
 **Overall:** I could paraphrase every section, so there are no Blockers. The most important problems are:
 - `error.code` means two different things depending on the reply.

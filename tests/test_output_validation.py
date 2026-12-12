@@ -11,11 +11,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import mcp_types
 import pytest
 
-from .broken_tool_server import BROKEN, BROKEN_TOOL, BrokenToolService
-from .conftest import Discovery, LiveServer, asgi_service_for, clean_env, mcp_client_for
+from .broken_tool_server import BROKEN, BROKEN_TOOL, RUNS, BrokenToolService
+from .conftest import Discovery, LiveServer, asgi_service_for, mcp_client_for, server_env
 from .fake_backend.app import FakeBackend
 from .test_guards import StdioSession
 
@@ -35,31 +34,32 @@ def assert_rejected(result: dict[str, Any]) -> None:
     error = result["structuredContent"]["error"]
     assert error["code"] == "output_validation_failed"
     assert BROKEN_TOOL in error["message"]
+    assert result["content"] == [{"type": "text", "text": error["message"]}]
     assert error["details"] == {"structured_content": BROKEN}
 
 
-@pytest.mark.parametrize("mode", MODES)
-async def test_in_process(fake: FakeBackend, tmp_path: Path, roots: Path, mode: Discovery) -> None:
-    service = asgi_service_for(fake, tmp_path, BrokenToolService, tool_discovery=mode)
-    async with mcp_client_for(service) as mcp:
-        params = request(mode)
-        result = await mcp.call_tool_mcp(params["name"], params["arguments"])
-    assert_rejected(result.model_dump(by_alias=True, exclude_none=True))
+async def test_in_process(fake: FakeBackend, tmp_path: Path, roots: Path) -> None:
+    """Both modes give the same result, and the tool ran once each time: the error comes after
+    the tool's side effects, so a client must not retry blindly."""
+    results: dict[str, dict[str, Any]] = {}
+    for mode in MODES:
+        service = asgi_service_for(fake, tmp_path, BrokenToolService, tool_discovery=mode)
+        runs = len(RUNS)
+        async with mcp_client_for(service) as mcp:
+            params = request(mode)
+            result = await mcp.call_tool_mcp(params["name"], params["arguments"])
+        assert len(RUNS) == runs + 1, mode
+        results[mode] = result.model_dump(by_alias=True, exclude_none=True)
+        assert_rejected(results[mode])
+    assert results["eager"] == results["dynamic"]
 
 
 @pytest.mark.parametrize("mode", MODES)
 def test_over_stdio(fake: FakeBackend, live_fake: LiveServer, mode: Discovery) -> None:
-    session = StdioSession(clean_env() | {
-        "MX_TRANSCRIPTION_MCP_BACKEND_URL": live_fake.url,
-        "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY": fake.api_key,
-        "MCP_TOOL_DISCOVERY": mode,
-    }, module="tests.broken_tool_server")  # fmt: skip
+    env = server_env(live_fake.url, fake.api_key, discovery=mode)
+    session = StdioSession(env, module="tests.broken_tool_server")
     try:
-        session.request("initialize", {
-            "protocolVersion": mcp_types.LATEST_PROTOCOL_VERSION, "capabilities": {},
-            "clientInfo": {"name": "stdio-test", "version": "0"},
-        })  # fmt: skip
-        session.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        session.initialize()
         result = session.request("tools/call", request(mode))
     finally:
         session.close()
