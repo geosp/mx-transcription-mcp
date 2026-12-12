@@ -78,6 +78,14 @@ tests and docs.
 - Migration steps (kit `docs/CONTRACT.md`, "Migrating from 0.3"): (1) eager pre-check, which here
   proves the untyped upgrade behavior-neutral because no tool has a schema yet; (2) flush response
   caches: none exist (`grep -rni "middleware\|cach" src/` finds no middleware and no cache).
+- Adopted 2026-12-12 (phase 01): `uv lock --check` passes with kit `0.4.0 @ a90a076` and
+  `fastmcp 4.2.8`; `grep -rniE "middleware|cach" src/` still finds nothing. The untyped upgrade
+  changes nothing: 271 passed on kit 0.3.0 and on 0.4.0 (eager). With the `--tool-discovery`
+  switch and its 4 harness smoke tests: eager 275 passed, dynamic 275 passed.
+- Observed while tightening the error assertions: a schema refusal (`limit=201`) has the same
+  text direct and through `call_tool`, but a hidden or unknown tool's does not: direct
+  `Unknown tool: 'x'`, proxied `Error calling tool 'call_tool': Unknown tool: 'x'`. The text
+  comes from FastMCP, not a service tool, so the parity tests compare service-tool replies only.
 
 ## D2 · Why explicit `output_schema=` with `ToolResult` handlers
 
@@ -216,6 +224,21 @@ Error result of a mapped failure:
 - Framework failures stay FastMCP's: invalid arguments (input schema), unknown tool, a scope
   refusal (hidden tool) are text-only `isError`; an HTTP bearer rejection is 401. The docs list
   them as "no code: not from a tool body".
+- The kit's validator error, observed 2026-12-12 (phase 01 task 3.1,
+  `tests/test_output_validation.py`): identical in eager (direct) and dynamic (`call_tool`), in
+  process and over stdio. The rejected reply is under **`error.details.structured_content`**;
+  `message` equals the text block and names the tool and the failing path:
+
+  ```json
+  {"isError": true,
+   "content": [{"type": "text", "text": "Tool 'broken_reply' returned structured content that breaks its outputSchema at $.count: 'three' is not of type 'integer'"}],
+   "structuredContent": {"error": {"code": "output_validation_failed",
+     "message": "Tool 'broken_reply' returned structured content that breaks its outputSchema at $.count: 'three' is not of type 'integer'",
+     "details": {"structured_content": {"count": "three"}}}}}
+  ```
+
+  It has no `details.next_action`, unlike this server's own errors. The tool already ran, so a
+  client must not retry blindly.
 
 ## D7 · Test shape
 

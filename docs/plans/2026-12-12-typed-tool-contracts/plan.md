@@ -1,6 +1,6 @@
 ---
 title: Typed, discoverable MCP tool contracts
-status: approved
+status: in-progress
 created: 2026-12-12
 updated: 2026-12-12
 risk: standard
@@ -274,7 +274,7 @@ rollback is a revert; after, clients re-pin the last good `v0.2.x` (no untyped r
 
 | Phase | Title | Delivers | Status | Tasks |
 | --- | --- | --- | --- | --- |
-| 01 | Adopt kit v0.4.0 in both discovery modes | R11, R14 | approved | 0/5 |
+| 01 | Adopt kit v0.4.0 in both discovery modes | R11, R14 | in-progress | 4/5 |
 | 02 | Typed replies, error codes, contract tests | R1–R10 | approved | 0/11 |
 | 03 | Contract client, docs and release | R12, R13, R15 | approved | 0/6 |
 

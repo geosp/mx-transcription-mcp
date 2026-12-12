@@ -101,4 +101,5 @@ async def test_wait_s_is_capped_by_the_schema(live_client: Client[Any], fake: Fa
     from .conftest import call_error
 
     ref = refs.make(fake.add_job())
-    assert await call_error(live_client, "get_work_status", ref=ref, wait_s=61)
+    text = await call_error(live_client, "get_work_status", ref=ref, wait_s=61)
+    assert text.startswith("1 validation error for call[get_work_status]\nwait_s"), text

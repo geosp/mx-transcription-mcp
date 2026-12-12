@@ -18,20 +18,29 @@ import tracemalloc
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 import pytest
 from fastmcp import Client
 from pydantic import SecretStr
 
-from mx_transcription_mcp.auth import hash_token
+from mx_transcription_mcp.auth import TOOL_SCOPES, hash_token
 from mx_transcription_mcp.config import AppConfig, MxtMcpConfig, ServerConfig
 from mx_transcription_mcp.server import MxtMCPServer
 from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import LiveServer, call, call_error, free_port
+from .conftest import (
+    DISCOVERY_TOOLS,
+    Discovery,
+    LiveServer,
+    assert_serves,
+    call,
+    call_error,
+    discovery_mode,
+    free_port,
+)
 from .fake_backend.app import FakeBackend, fake_audio
 
 SCOPES = {
@@ -70,15 +79,16 @@ def http_config(
     port: int,
     *,
     auth: bool = True,
-    discovery: Literal["dynamic", "eager"] = "eager",
+    discovery: Discovery | None = None,
     **mxt: Any,
 ) -> AppConfig:
+    """An HTTP server config; its discovery mode is `--tool-discovery` unless the test pins one."""
     mxt.setdefault("tokens_file", tmp_path / "tokens.json" if auth else None)
     mxt.setdefault("public_base_url", f"http://127.0.0.1:{port}")
     return AppConfig(
         server=ServerConfig(
             transport="http", auth_enabled=auth, host="127.0.0.1", port=port,
-            tool_discovery=discovery,
+            tool_discovery=discovery or discovery_mode(),
         ),
         mxt=MxtMcpConfig(
             backend_url=backend, backend_api_key=SecretStr(api_key), output_dir=tmp_path / "out",
@@ -150,6 +160,10 @@ def test_a_bad_token_file_refuses_start_up(tmp_path: Path, content: str) -> None
 # -- Tokens and scopes ----------------------------------------------------------------------
 
 
+async def test_the_http_server_serves_the_option_mode(owner: Client[Any]) -> None:
+    assert_serves(discovery_mode(), {t.name for t in await owner.list_tools()})
+
+
 async def test_a_wrong_token_is_refused(http_server: HttpServer) -> None:
     with pytest.raises(Exception):  # noqa: B017 - the client raises on the 401
         async with Client(f"{http_server.url}/mcp", auth="not-a-token") as mcp:
@@ -180,7 +194,7 @@ async def test_tools_need_their_scope(
         names = {t.name for t in await mcp.list_tools()}
         error = await call_error(mcp, tool, **args)
     assert tool not in names  # hidden from a client that can't call it
-    assert error
+    assert f"Unknown tool: '{tool}'" in error  # direct, or after call_tool's prefix
     assert fake.writes() == [] and set(fake.requests) <= {("GET", "/api/v1/version")}
 
 
@@ -210,7 +224,7 @@ async def test_scopes_hold_through_dynamic_call_tool(
             error = await call_error(mcp, "call_tool", name=tool, arguments=args)
         async with Client(f"{live.url}/mcp", auth=tokens["owner"]) as mcp:
             assert tool in await searched(mcp, tool)
-    assert error and fake.writes() == []
+    assert f"Unknown tool: '{tool}'" in error and fake.writes() == []
 
 
 async def test_a_reader_can_read_and_a_writer_can_write(
@@ -241,7 +255,8 @@ async def test_no_auth_serves_only_read_tools(
     fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path
 ) -> None:
     port = free_port()
-    config = http_config(tmp_path, live_fake.url, api_key, port, auth=False,
+    # Pinned to eager: it checks the advertised catalog.
+    config = http_config(tmp_path, live_fake.url, api_key, port, auth=False, discovery="eager",
                          enable_delete_tools=True)  # fmt: skip
     app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
     with LiveServer(app, port=port) as live:
@@ -251,7 +266,7 @@ async def test_no_auth_serves_only_read_tools(
             error = await call_error(mcp, "transcribe_media", file_names=["a.mp3"])
     assert names == {"describe_backend", "get_work_status", "list_transcriptions",
                      "get_transcript", "get_artifact", "check_upload"}  # fmt: skip
-    assert error and fake.writes() == []
+    assert "Unknown tool: 'transcribe_media'" in error and fake.writes() == []
 
 
 # -- Host and Origin ------------------------------------------------------------------------
@@ -520,8 +535,8 @@ async def test_no_secret_in_replies_or_logs(
 
 async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> None:
     """Each of the ten tools answers over Streamable HTTP with a reply and a next action."""
-    names = {t.name for t in await owner.list_tools()}
-    assert len(names) == 10
+    listed = {t.name for t in await owner.list_tools()}
+    assert listed == (DISCOVERY_TOOLS if discovery_mode() == "dynamic" else set(TOOL_SCOPES))
     seen: dict[str, dict[str, Any]] = {}
     seen["describe_backend"] = await call(owner, "describe_backend")
     link = await link_for(owner, "talk.mp3", language="en", word_timestamps=True)
@@ -541,7 +556,7 @@ async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> No
     )
     seen["configure_engines"] = await call(owner, "configure_engines",
                                            default_engine="faster-whisper")  # fmt: skip
-    assert set(seen) == names
+    assert set(seen) == set(TOOL_SCOPES)
     for tool, out in seen.items():
         assert out["message"] and out["next_action"], tool
     assert seen["get_transcript"]["segments"][0]["words"]

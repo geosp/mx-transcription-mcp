@@ -6,7 +6,6 @@ Adapted from mx-tts-mcp `tests/test_http_process.py` (fa2fd6c).
 
 from __future__ import annotations
 
-import os
 import shutil
 import socket
 import subprocess
@@ -20,7 +19,7 @@ from fastmcp import Client
 
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import LiveServer, call, free_port
+from .conftest import LiveServer, assert_serves, call, clean_env, discovery_mode, free_port
 from .fake_backend.app import FakeBackend, fake_audio
 from .test_http import write_tokens
 
@@ -54,10 +53,6 @@ def wait_for_port(port: int, process: subprocess.Popen[str], timeout: float = 20
     raise AssertionError("the server didn't start")
 
 
-def clean_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if not k.startswith(("MCP_", "MX_TRANSCRIPTION"))}
-
-
 @pytest.fixture
 def server(fake: FakeBackend, live_fake: LiveServer, tmp_path: Path) -> Iterator[Server]:
     port = free_port()
@@ -67,6 +62,7 @@ def server(fake: FakeBackend, live_fake: LiveServer, tmp_path: Path) -> Iterator
         "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY": fake.api_key,
         "MX_TRANSCRIPTION_MCP_TOKENS_FILE": str(tmp_path / "tokens.json"),
         "MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL": f"http://127.0.0.1:{port}",
+        "MCP_TOOL_DISCOVERY": discovery_mode(),
     }
     process = subprocess.Popen(
         [sys.executable, "-m", "mx_transcription_mcp.server", "--mode", "http", "--port",
@@ -82,6 +78,12 @@ def server(fake: FakeBackend, live_fake: LiveServer, tmp_path: Path) -> Iterator
             process.wait(timeout=10)
         except subprocess.TimeoutExpired:
             process.kill()
+
+
+async def test_the_http_process_serves_the_option_mode(server: Server) -> None:
+    url, tokens, _ = server
+    async with Client(f"{url}/mcp", auth=tokens["owner"]) as mcp:
+        assert_serves(discovery_mode(), {t.name for t in await mcp.list_tools()})
 
 
 async def test_loopback_bind_and_curl_transfers(

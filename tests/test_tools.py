@@ -16,7 +16,15 @@ from pydantic import SecretStr
 from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import asgi_service_for, call, call_error, mcp_client_for
+from .conftest import (
+    asgi_service_for,
+    assert_serves,
+    call,
+    call_error,
+    discovery_mode,
+    mcp_client_for,
+    proxies,
+)
 from .fake_backend.app import FakeBackend, fake_audio, fake_video
 
 WriteFile = Callable[[str, bytes], Path]
@@ -36,8 +44,19 @@ def annotations_of(tool: Any) -> ToolAnnotations:
     return annotations
 
 
-async def test_the_stdio_catalog_and_its_annotations(client: Client[Any]) -> None:
-    tools = {tool.name: tool for tool in await client.list_tools()}
+async def test_the_in_process_server_serves_the_option_mode(client: Client[Any]) -> None:
+    assert_serves(discovery_mode(), {t.name for t in await client.list_tools()})
+    assert await proxies(client) is (discovery_mode() == "dynamic")  # call() routes to match
+
+
+# Catalog tests read the advertised list, so they pin eager mode.
+
+
+async def test_the_stdio_catalog_and_its_annotations(
+    fake: FakeBackend, tmp_path: Path, roots: Path
+) -> None:
+    async with mcp_client_for(asgi_service_for(fake, tmp_path, tool_discovery="eager")) as mcp:
+        tools = {tool.name: tool for tool in await mcp.list_tools()}
     assert set(tools) == READ_TOOLS | {"transcribe_media", "get_artifact", "cancel_transcription"}
     notes = {name: annotations_of(tool) for name, tool in tools.items()}
     for name in READ_TOOLS:
@@ -58,7 +77,8 @@ async def test_the_stdio_catalog_and_its_annotations(client: Client[Any]) -> Non
 async def test_delete_and_admin_tools_appear_only_when_enabled(
     fake: FakeBackend, tmp_path: Path, roots: Path
 ) -> None:
-    service = asgi_service_for(fake, tmp_path, enable_admin_tools=True, enable_delete_tools=True)
+    service = asgi_service_for(fake, tmp_path, tool_discovery="eager", enable_admin_tools=True,
+                               enable_delete_tools=True)  # fmt: skip
     async with mcp_client_for(service) as mcp:
         tools = {tool.name: tool for tool in await mcp.list_tools()}
     assert tools["delete_transcription"].annotations.destructive_hint is True
@@ -443,8 +463,9 @@ async def test_cursors_are_checked(client: Client[Any], fake: FakeBackend, done:
 
 
 async def test_limits_are_enforced_by_the_schema(client: Client[Any], done: str) -> None:
-    assert await call_error(client, "get_transcript", ref=done, limit=201)
-    assert await call_error(client, "get_transcript", ref=done, max_chars=50_000)
+    for name, value in [("limit", 201), ("max_chars", 50_000)]:
+        text = await call_error(client, "get_transcript", ref=done, **{name: value})
+        assert text.startswith("1 validation error for call[get_transcript]\n" + name), text
 
 
 # -- get_artifact ---------------------------------------------------------------------------
