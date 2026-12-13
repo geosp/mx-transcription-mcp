@@ -25,6 +25,7 @@ from ..backend.models import (
     OptionSpec,
     SubmitFields,
 )
+from ..backend.sse import MAX_WAIT_S
 from ..config import AppConfig
 from .common import TaskError
 from .transcripts import DEFAULT_CHARS, MAX_CHARS, MAX_SEGMENTS
@@ -224,7 +225,7 @@ def server_view(config: AppConfig, http: bool) -> dict[str, Any]:
             else f"local paths inside {len(mxt.file_roots)} configured root folder(s); "
             "artifacts saved under the output folder"
         ),
-        "max_wait_s": 60,
+        "max_wait_s": int(MAX_WAIT_S),
         "transcript_limits": {
             "max_segments_per_reply": MAX_SEGMENTS,
             "default_chars_per_reply": DEFAULT_CHARS,

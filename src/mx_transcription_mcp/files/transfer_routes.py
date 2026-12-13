@@ -35,13 +35,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from pydantic import ValidationError
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 
 from ..backend.errors import BackendError, Category
 from ..backend.models import TranscriptionJob
 from ..backend.transfer import MultipartUpload, TooLarge
-from ..replies import UploadFileResult, dump
+from ..replies import UploadFileResult, dump, refused_keys
 from ..tasks import refs
 from ..tasks.common import Backend, TaskError
 from ..tasks.transcribe import Source, content_type_for, find_or_submit, upload_key
@@ -122,14 +123,31 @@ async def spool_body(
 
 def file_done(job: TranscriptionJob, **fields: Any) -> dict[str, Any]:
     """An uploaded file's result when it started, or found, a transcription."""
-    done = {"status": "done", "ref": refs.make(job.id), "job_status": job.status, **fields}
-    return dump(UploadFileResult, done)
+    return _file_result(
+        {"status": "done", "ref": refs.make(job.id), "job_status": job.status, **fields}
+    )
 
 
 def file_failed(category: Category, detail: str, **fields: Any) -> dict[str, Any]:
     """An uploaded file's result when it started none, and why."""
-    failed = {"status": "failed", "category": str(category), "detail": detail, **fields}
-    return dump(UploadFileResult, failed)
+    return _file_result({"status": "failed", "category": str(category), "detail": detail, **fields})
+
+
+def _file_result(fields: dict[str, Any]) -> dict[str, Any]:
+    """A file's result through its model; a key the model refuses is left out and logged by name.
+
+    Results are recorded after the backend may have acted, and inside the handlers that report
+    its failures, so a model that drifted from its builder must cost a key, never the result or
+    its ref: losing either would send the user to upload again and make a second job.
+    """
+    try:
+        return dump(UploadFileResult, fields)
+    except ValidationError as exc:
+        refused = refused_keys(exc)
+        logger.warning(
+            "left out %s from an upload result: its model refused it", ", ".join(refused)
+        )
+        return dump(UploadFileResult, {k: v for k, v in fields.items() if k not in refused})
 
 
 def register_routes(
@@ -211,17 +229,7 @@ def register_routes(
                         resubmit=grant.resubmit,
                         scan_limit=spool.scan_limit,
                     )
-                done: dict[str, Any] = {}
-                if outcome.resubmitted_after:
-                    done["resubmitted_after"] = refs.make(outcome.resubmitted_after)
-                result = file_done(
-                    outcome.job,
-                    reused=outcome.reused,
-                    replayed=outcome.replayed,
-                    uploads=outcome.uploads,
-                    size_bytes=size,
-                    **done,
-                )
+                result = file_done(outcome.job, **outcome.found(), size_bytes=size)
                 status_code = 200
             except (TaskError, BackendError) as exc:
                 category = exc.category

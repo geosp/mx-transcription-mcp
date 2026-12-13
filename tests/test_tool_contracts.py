@@ -10,7 +10,9 @@ delete tools are on in every cell; `check_upload` exists only over HTTP (notes.m
 - A search entry equals the eager `tools/list` entry; a proxied call equals a direct one, for
   successes and errors (this extends the in-process check `test_tool_discovery.py` had).
 - Every edge reply from `reply_scenarios.py` meets its advertised schema; a reply missing a key
-  or carrying another branch's key doesn't.
+  or carrying another branch's key doesn't. These replies come from servers in the
+  `--tool-discovery` mode, in process (stdio settings) and over HTTP, not from cells, so each
+  CI run checks them in its own mode (R11), as `test_reply_parity.py` does.
 - Every error category reaches the client as the same `error.code` on direct and proxied calls;
   a framework refusal (an unknown tool) carries no code.
 """
@@ -28,27 +30,25 @@ from typing import Any, Literal
 import pytest
 from fastmcp import Client
 from jsonschema.validators import validator_for
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel
 
 from mx_transcription_mcp import __version__
 from mx_transcription_mcp import replies as r
 from mx_transcription_mcp.backend.errors import Category
-from mx_transcription_mcp.server import MxtMCPServer
-from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs
 
 from .conftest import (
     Discovery,
     LiveServer,
     asgi_service_for,
-    free_port,
     mcp_client_for,
+    search_hit,
     server_env,
 )
 from .fake_backend.app import PREFIX, FakeBackend, fake_audio
 from .reply_scenarios import Reply, http_replies, stdio_replies
 from .test_guards import StdioSession
-from .test_http import http_config, write_tokens
+from .test_http import all_tools, serve_http
 
 Transport = Literal["in_process", "http", "stdio"]
 Send = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -105,14 +105,14 @@ class Cell:
 
     async def entries(self) -> dict[str, dict[str, Any]]:
         """Each service tool's entry as a client finds it: `tools/list` in eager mode; in dynamic
-        mode, the first hit of a `search_tools` query for the tool's exact name."""
+        mode, the hit of a `search_tools` query for the tool's exact name."""
         if self.mode == "eager":
             listed = await self.request("tools/list", {})
             return {tool["name"]: tool for tool in listed["tools"]}
         found: dict[str, dict[str, Any]] = {}
         for name in self.tools:
             result = await self.direct("search_tools", {"query": name})
-            found[name] = result["structuredContent"]["result"][0]
+            found[name] = search_hit(result["structuredContent"], name)
         return found
 
 
@@ -158,24 +158,16 @@ class Setting:
         inputs = root / "inputs"
         inputs.mkdir(parents=True)
         fake, admin_key = self.fake, self.admin_key
-        optional: dict[str, Any] = {
-            "enable_admin_tools": True,
-            "enable_delete_tools": True,
-            "backend_admin_key": SecretStr(admin_key),
-        }
+        optional = all_tools(admin_key)
         if transport == "in_process":
             service = asgi_service_for(fake, root, tool_discovery=mode, **optional)
             async with mcp_client_for(service) as mcp:
                 yield Cell(transport, mode, client_send(mcp), inputs, server_info(mcp))
         elif transport == "http":
-            port = free_port()
-            tokens = write_tokens(root / "tokens.json")
-            config = http_config(
-                root, self.live_fake.url, fake.api_key, port, discovery=mode, **optional
-            )
-            app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
-            with LiveServer(app, port=port) as live:
-                async with Client(f"{live.url}/mcp", auth=tokens["owner"]) as mcp:
+            with serve_http(
+                self.live_fake.url, fake.api_key, root, discovery=mode, **optional
+            ) as s:
+                async with s.client("owner") as mcp:
                     yield Cell(transport, mode, client_send(mcp), inputs, server_info(mcp))
         else:
             env = server_env(self.live_fake.url, fake.api_key, discovery=mode) | {

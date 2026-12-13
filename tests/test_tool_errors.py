@@ -8,14 +8,16 @@ the dynamic run checks the proxied path too. A job that failed is still a succes
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import logging
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastmcp import Client
 from fastmcp.client.client import CallToolResult
+from fastmcp.exceptions import ToolError
 
+from mx_transcription_mcp.auth import TOOL_SCOPES
 from mx_transcription_mcp.backend.errors import Category
 from mx_transcription_mcp.results import (
     NEXT_ACTIONS,
@@ -26,18 +28,11 @@ from mx_transcription_mcp.results import (
 from mx_transcription_mcp.tasks import refs
 from mx_transcription_mcp.tasks.discovery import server_view
 
-from .conftest import asgi_service_for, invoke, mcp_client_for
-from .fake_backend.app import PREFIX, FakeBackend
+from .conftest import LiveServer, call, invoke
+from .fake_backend.app import PREFIX, FakeBackend, fake_audio
+from .test_http import serve_http
 
 INVALID_ACTION = NEXT_ACTIONS[Category.INVALID]
-
-
-@pytest.fixture
-async def admin(fake: FakeBackend, tmp_path: Path, roots: Path) -> AsyncIterator[Client[Any]]:
-    """A stdio-transport client with the delete tool on."""
-    service = asgi_service_for(fake, tmp_path, enable_delete_tools=True)
-    async with mcp_client_for(service) as mcp:
-        yield mcp
 
 
 def envelope(result: CallToolResult) -> dict[str, Any]:
@@ -71,28 +66,30 @@ def dumped(result: CallToolResult) -> str:
     ],
 )
 async def test_a_malformed_ref_is_invalid(
-    admin: Client[Any], tool: str, args: dict[str, Any]
+    admin_client: Client[Any], tool: str, args: dict[str, Any]
 ) -> None:
-    error = await failure(admin, tool, ref="abc", **args)
+    error = await failure(admin_client, tool, ref="abc", **args)
     assert error["code"] == "invalid" and error["message"].startswith("[invalid] ")
     assert error["details"] == {"next_action": INVALID_ACTION}
     assert error["message"].endswith(f"\nNext action: {INVALID_ACTION}")
 
 
 async def test_a_task_refusal_keeps_its_own_next_action(
-    admin: Client[Any], fake: FakeBackend
+    admin_client: Client[Any], fake: FakeBackend
 ) -> None:
     ref = refs.make(fake.add_job(status="complete"))
-    error = await failure(admin, "delete_transcription", ref=ref, confirm_ref="nope")
+    error = await failure(admin_client, "delete_transcription", ref=ref, confirm_ref="nope")
     assert error["code"] == "invalid"
     assert error["details"] == {
         "next_action": f"Call again with confirm_ref={ref!r} once the user has agreed."
     }
 
 
-async def test_a_backend_code_goes_with_the_category(admin: Client[Any], fake: FakeBackend) -> None:
+async def test_a_backend_code_goes_with_the_category(
+    admin_client: Client[Any], fake: FakeBackend
+) -> None:
     ref = refs.make(fake.add_job(status="running"))
-    error = await failure(admin, "delete_transcription", ref=ref, confirm_ref=ref)
+    error = await failure(admin_client, "delete_transcription", ref=ref, confirm_ref=ref)
     assert error["code"] == "conflict" and error["message"].startswith("[conflict] ")
     assert error["details"]["backend_code"] == "job_active"
     assert error["details"]["next_action"].startswith("It is still running: cancel it")
@@ -126,12 +123,26 @@ async def test_a_body_that_raises_is_a_server_error(
     assert "secret" not in dumped(result)
 
 
-async def test_a_reply_builder_that_raises_is_a_server_error(
-    client: Client[Any], fake: FakeBackend, monkeypatch: pytest.MonkeyPatch
+async def test_a_tool_error_from_a_body_is_a_server_error(
+    client: Client[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    async def refuse(api: Any) -> Any:
+        raise ToolError("secret")
+
+    monkeypatch.setattr("mx_transcription_mcp.features.describe_backend.tool.describe", refuse)
+    result = await invoke(client, "describe_backend", {}, raise_on_error=False)
+    assert envelope(result)["message"] == "describe_backend failed (ToolError)"
+    assert "secret" not in dumped(result)
+
+
+async def test_a_reply_builder_that_raises_is_a_server_error(
+    client: Client[Any], fake: FakeBackend, monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:  # fmt: skip
+    caplog.set_level(logging.WARNING, logger="mx_transcription_mcp")
     monkeypatch.setattr(
         "mx_transcription_mcp.features.describe_backend.tool.server_view",
-        lambda *a: {**server_view(*a), "secret": "secret"},
+        lambda *a: {**server_view(*a), "stray": "secret"},
     )
     result = await invoke(client, "describe_backend", {}, raise_on_error=False)
     assert envelope(result) == {
@@ -140,6 +151,10 @@ async def test_a_reply_builder_that_raises_is_a_server_error(
         "details": {"next_action": SERVER_ERROR_ACTION},
     }
     assert "secret" not in dumped(result)
+    logged = [r.getMessage() for r in caplog.records if "describe_backend" in r.getMessage()]
+    assert logged == [  # what drifted, by name, never its value
+        "tool describe_backend failed (ValidationError: DescribeBackendReply refused server)"
+    ]
 
     def broken(job: Any, timed_out: bool) -> Any:
         raise ValueError("secret")
@@ -149,6 +164,67 @@ async def test_a_reply_builder_that_raises_is_a_server_error(
         client, "get_work_status", {"ref": refs.make(fake.add_job())}, raise_on_error=False
     )
     assert envelope(result)["message"] == "get_work_status failed (ValueError)"
+    assert "secret" not in dumped(result)
+
+
+def success_args(tool: str, fake: FakeBackend, roots: Path) -> dict[str, Any]:
+    """Arguments with which `tool` succeeds over stdio, all tools on."""
+    done = refs.make(fake.add_job(status="complete"))
+    media = roots / "a.mp3"
+    media.write_bytes(fake_audio(2))
+    args: dict[str, dict[str, Any]] = {
+        "describe_backend": {},
+        "transcribe_media": {"path": str(media)},
+        "get_work_status": {"ref": done},
+        "list_transcriptions": {},
+        "get_transcript": {"ref": done},
+        "get_artifact": {"ref": done, "format": "srt"},
+        "cancel_transcription": {"ref": refs.make(fake.add_job())},
+        "delete_transcription": {"ref": done, "confirm_ref": done},
+        "configure_engines": {"enabled_engines": ["faster-whisper"]},
+    }
+    return args[tool]
+
+
+def break_reply(monkeypatch: pytest.MonkeyPatch, tool: str) -> None:
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("secret")
+
+    monkeypatch.setattr(f"mx_transcription_mcp.features.{tool}.tool.reply", broken)
+
+
+@pytest.mark.parametrize("tool", [name for name in TOOL_SCOPES if name != "check_upload"])
+async def test_every_tool_builds_its_reply_inside_the_error_handling(
+    admin_client: Client[Any], fake: FakeBackend, roots: Path, monkeypatch: pytest.MonkeyPatch,
+    tool: str,
+) -> None:  # fmt: skip
+    args = success_args(tool, fake, roots)
+    break_reply(monkeypatch, tool)
+    result = await invoke(admin_client, tool, args, raise_on_error=False)
+    assert envelope(result)["message"] == f"{tool} failed (RuntimeError)"
+    assert "secret" not in dumped(result)
+
+
+@pytest.mark.parametrize("tool", ["transcribe_media", "get_artifact", "check_upload"])
+async def test_every_http_reply_is_built_inside_the_error_handling(
+    fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, tool: str,
+) -> None:  # fmt: skip
+    """The tools whose replies differ over HTTP, and the one that exists only there."""
+    with serve_http(live_fake.url, api_key, tmp_path) as server:
+        async with server.client("owner") as mcp:
+            link = await call(mcp, "transcribe_media", file_names=["a.mp3"])
+            calls: dict[str, dict[str, Any]] = {
+                "transcribe_media": {"file_names": ["b.mp3"]},
+                "get_artifact": {
+                    "ref": refs.make(fake.add_job(status="complete")),
+                    "format": "srt",
+                },
+                "check_upload": {"upload_id": link["upload_id"]},
+            }
+            break_reply(monkeypatch, tool)
+            result = await invoke(mcp, tool, calls[tool], raise_on_error=False)
+    assert envelope(result)["message"] == f"{tool} failed (RuntimeError)"
     assert "secret" not in dumped(result)
 
 

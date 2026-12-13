@@ -249,15 +249,28 @@ async def invoke(
     return await client.call_tool(tool, args, **options)
 
 
+def search_hits(structured: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The tool entries in a `search_tools` result's structured content."""
+    hits: list[dict[str, Any]] = (structured or {}).get("result", [])
+    return hits
+
+
+def search_hit(structured: dict[str, Any] | None, name: str) -> dict[str, Any]:
+    """The entry `search_tools` returns for a tool's exact name: its first hit, which must be
+    that tool (plan R5)."""
+    hits = search_hits(structured)
+    assert hits and hits[0]["name"] == name, [hit["name"] for hit in hits]
+    return hits[0]
+
+
 async def visible_tools(client: Client[Any]) -> dict[str, dict[str, Any]]:
     """The service tools a client can find, by name, as raw entries: listed in eager mode; in
-    dynamic mode, whatever `search_tools` returns for each tool's exact name."""
+    dynamic mode, every hit `search_tools` returns for any tool's exact name."""
     if await proxies(client):
         found: dict[str, dict[str, Any]] = {}
         for name in TOOL_SCOPES:
             result = await client.call_tool("search_tools", {"query": name})
-            for entry in (result.structured_content or {}).get("result", []):
-                found[entry["name"]] = entry
+            found |= {hit["name"]: hit for hit in search_hits(result.structured_content)}
         return found
     listed = (await client.list_tools_mcp()).model_dump(by_alias=True, mode="json")
     return {t["name"]: t for t in listed["tools"] if t["name"] not in DISCOVERY_TOOLS}
@@ -280,6 +293,19 @@ async def call_error(client: Client[Any], tool: str, **args: Any) -> str:
 @pytest.fixture
 async def client(asgi_service: MxtMCPService) -> AsyncIterator[Client[Any]]:
     async with mcp_client_for(asgi_service) as mcp:
+        yield mcp
+
+
+@pytest.fixture
+async def admin_client(
+    fake: FakeBackend, tmp_path: Path, roots: Path, admin_key: str
+) -> AsyncIterator[Client[Any]]:
+    """A stdio-transport client with the admin and delete tools on."""
+    service = asgi_service_for(
+        fake, tmp_path, enable_admin_tools=True, enable_delete_tools=True,
+        backend_admin_key=SecretStr(admin_key),
+    )  # fmt: skip
+    async with mcp_client_for(service) as mcp:
         yield mcp
 
 

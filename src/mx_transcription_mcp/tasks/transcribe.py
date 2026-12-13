@@ -86,18 +86,21 @@ class Outcome:
     uploads: int = 0
     warnings: list[str] = field(default_factory=list)
 
+    def found(self) -> dict[str, Any]:
+        """How the submission found or made the job, as transcribe_media and an upload's result
+        both state it."""
+        found: dict[str, Any] = {
+            "reused": self.reused, "replayed": self.replayed, "uploads": self.uploads,
+        }  # fmt: skip
+        if self.resubmitted_after:
+            found["resubmitted_after"] = refs.make(self.resubmitted_after)
+        return found
+
 
 def submitted_view(outcome: Outcome, job: TranscriptionJob, timed_out: bool) -> dict[str, Any]:
     """transcribe_media's local reply: the job now, and how the submission found or made it."""
     view = job_view(job)
-    view.update(
-        reused=outcome.reused,
-        replayed=outcome.replayed,
-        uploads=outcome.uploads,
-        waited_out=timed_out,
-    )
-    if outcome.resubmitted_after:
-        view["resubmitted_after"] = refs.make(outcome.resubmitted_after)
+    view.update(outcome.found(), waited_out=timed_out)
     if outcome.warnings:
         view["warnings"] = outcome.warnings
     return view

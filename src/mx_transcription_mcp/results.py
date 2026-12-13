@@ -5,7 +5,8 @@ Some clients give the model only the structured content, so the summary goes int
 the next action, and whose structured content is the error envelope: `error.code` (the category,
 or `server_error` for an unexpected fault), `error.message` (the same text) and
 `error.details` (`next_action`, and `backend_code` when the backend gave one). Logs carry the
-tool and the category only, never the backend's detail, which may hold the user's content.
+tool and the category, plus the keys a reply's model refused; never the backend's detail or a
+value, which may hold the user's content.
 
 Adapted from mx-tts-mcp `src/mx_tts_mcp/results.py` (fa2fd6c): next actions for
 mx-transcription's categories and, where one code needs its own advice, for that code.
@@ -21,14 +22,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastmcp import Context
-from fastmcp.exceptions import ToolError
 from fastmcp.tools import ToolResult
 from mcp_types import TextContent
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from .backend.errors import BackendError, Category
 from .files.paths import PathRefused
-from .replies import dump
+from .replies import dump, refused_keys
 from .tasks.common import TaskError
 from .tasks.refs import RefError
 
@@ -144,8 +144,6 @@ def tool_errors(tool: str, *, unknown_outcome_check: str | None = None) -> Itera
     call = ToolCall(tool)
     try:
         yield call
-    except ToolError:
-        raise
     except TaskError as exc:
         logger.info("tool %s refused (%s)", tool, exc.category)
         next_action = exc.next_action or NEXT_ACTIONS[exc.category]
@@ -160,8 +158,13 @@ def tool_errors(tool: str, *, unknown_outcome_check: str | None = None) -> Itera
         logger.info("tool %s refused (%s)", tool, type(exc).__name__)
         call.failure = mapped_error(Category.INVALID, str(exc), NEXT_ACTIONS[Category.INVALID])
     except Exception as exc:
-        logger.warning("tool %s failed (%s)", tool, type(exc).__name__)
-        call.failure = server_error(tool, type(exc).__name__)
+        cause = type(exc).__name__
+        if isinstance(exc, ValidationError):  # a model drifted from its builder: name what
+            refused = ", ".join(refused_keys(exc))
+            logger.warning("tool %s failed (%s: %s refused %s)", tool, cause, exc.title, refused)
+        else:
+            logger.warning("tool %s failed (%s)", tool, cause)
+        call.failure = server_error(tool, cause)
 
 
 def tool_result(call: ToolCall) -> ToolResult:

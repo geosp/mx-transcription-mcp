@@ -22,22 +22,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from fastmcp import Client
 from pydantic import SecretStr
 
 from mx_transcription_mcp.backend.client import BackendClient
 from mx_transcription_mcp.backend.errors import BackendError, Category
-from mx_transcription_mcp.server import MxtMCPServer
 from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs, transcribe
 from mx_transcription_mcp.tasks.status import FAILURE_ACTIONS
 
 from . import fake_backend
-from .conftest import LiveServer, free_port, invoke, make_config, mcp_client_for, proxies
+from .conftest import LiveServer, invoke, make_config, mcp_client_for, proxies, search_hit
 from .fake_backend.app import FakeBackend, fake_audio
-from .test_http import http_config, write_tokens
+from .test_http import all_tools, put, serve_http
 
 
 @dataclass
@@ -52,8 +50,7 @@ async def advertised_schema(client: Client[Any], tool: str) -> dict[str, Any]:
     """`tool`'s outputSchema as a client finds it: listed in eager mode, searched in dynamic."""
     if await proxies(client):
         found = await client.call_tool("search_tools", {"query": tool})
-        entry = (found.structured_content or {})["result"][0]
-        assert entry["name"] == tool, entry
+        entry = search_hit(found.structured_content, tool)
     else:
         listed = (await client.list_tools_mcp()).model_dump(by_alias=True, mode="json")
         entry = next(t for t in listed["tools"] if t["name"] == tool)
@@ -85,10 +82,6 @@ def pin_fake_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     counter = iter(range(1, 1_000_000))
     stub = types.SimpleNamespace(uuid4=lambda: uuid.UUID(int=next(counter)))
     monkeypatch.setattr(fake_backend.app, "uuid", stub)
-
-
-def job_id(ref: str) -> str:
-    return refs.parse(ref)
 
 
 async def common_scenarios(r: Recorder, fake: FakeBackend, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -208,7 +201,7 @@ async def stdio_replies(
         submitted = await r("transcribe_media.submitted", "transcribe_media", path=str(talk),
                             language="es")  # fmt: skip
         await r("transcribe_media.reused", "transcribe_media", path=str(talk), language="es")
-        fake.fail(job_id(submitted["ref"]), "engine_timeout", "the engine took too long")
+        fake.fail(refs.parse(submitted["ref"]), "engine_timeout", "the engine took too long")
         await r("transcribe_media.failed_identical", "transcribe_media", path=str(talk),
                 language="es")  # fmt: skip
         await r("transcribe_media.resubmitted", "transcribe_media", path=str(talk),
@@ -230,7 +223,41 @@ async def stdio_replies(
         await invoke(mcp, "transcribe_media", {"path": str(again)})
         await r("transcribe_media.replayed", "transcribe_media", path=str(again))
         replies |= r.replies
+    async with mcp_client_for(MxtMCPService(config)) as mcp:
+        replies |= await rarer_scenarios(Recorder(mcp), fake, roots, monkeypatch)
     return replies
+
+
+async def rarer_scenarios(
+    r: Recorder, fake: FakeBackend, roots: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Reply]:
+    """Optional keys the scenarios above never produce. Recorded last, so the refs of every
+    earlier scenario stay as they were."""
+    fake.auto_run_s, fake.cancel_completes = 100, True  # still running when the waits end
+    slow = roots / "slow.mp3"
+    slow.write_bytes(fake_audio(2, b"slow"))
+    submitted = await r("transcribe_media.options.waited_out", "transcribe_media",
+                        path=str(slow), options={"beam_size": 5}, wait_s=1)  # fmt: skip
+    await r("cancel_transcription.waited_out", "cancel_transcription", ref=submitted["ref"],
+            wait_s=1)  # fmt: skip
+    fake.auto_run_s, fake.cancel_completes = None, False
+    real = transcribe._submit_file
+
+    async def changed_while_sent(*args: Any, **kwargs: Any) -> Any:
+        submitted, _, attempts = await real(*args, **kwargs)
+        return submitted, "0" * 64, attempts
+
+    changing = roots / "changing.mp3"
+    changing.write_bytes(fake_audio(2, b"changing"))
+    with monkeypatch.context() as patch:
+        patch.setattr(transcribe, "_submit_file", changed_while_sent)
+        await r("transcribe_media.warnings", "transcribe_media", path=str(changing))
+    spoken = fake.add_job()
+    fake.complete(spoken, segments=2)
+    for i, segment in enumerate(fake.jobs[spoken]["segments"]):
+        segment["speaker"] = f"SPEAKER_0{i}"
+    await r("get_transcript.segments.speakers", "get_transcript", ref=refs.make(spoken))
+    return r.replies
 
 
 @asynccontextmanager
@@ -238,20 +265,10 @@ async def http_owner(
     fake: FakeBackend, live_fake: LiveServer, admin_key: str, tmp_path: Path, **mxt: Any
 ) -> AsyncIterator[tuple[Client[Any], MxtMCPService]]:
     """An HTTP server under uvicorn, admin and delete tools on, and an all-scopes client."""
-    port = free_port()
-    tokens = write_tokens(tmp_path / "tokens.json")
-    config = http_config(tmp_path, live_fake.url, fake.api_key, port, enable_admin_tools=True,
-                         enable_delete_tools=True, backend_admin_key=SecretStr(admin_key),
-                         **mxt)  # fmt: skip
-    service = MxtMCPService(config)
-    app = MxtMCPServer(config.server, service).create_asgi_app()
-    with LiveServer(app, port=port) as live:
-        async with Client(f"{live.url}/mcp", auth=tokens["owner"]) as mcp:
-            yield mcp, service
-
-
-def put(url: str, data: bytes) -> int:
-    return httpx.put(url, content=data, timeout=60).status_code
+    settings = all_tools(admin_key) | mxt
+    with serve_http(live_fake.url, fake.api_key, tmp_path, **settings) as server:
+        async with server.client("owner") as mcp:
+            yield mcp, server.service
 
 
 def expire(service: MxtMCPService, upload_id: str) -> None:
@@ -274,27 +291,30 @@ async def http_replies(
         link = await r("transcribe_media.link", "transcribe_media", file_names=["talk.mp3"],
                        language="es", formats=["srt"])  # fmt: skip
         await r("check_upload.waiting", "check_upload", upload_id=link["upload_id"])
-        assert put(f"{link['upload_url']}/talk.mp3", fake_audio(4)) == 200
+        assert put(f"{link['upload_url']}/talk.mp3", fake_audio(4)).status_code == 200
         done = await r("check_upload.done", "check_upload", upload_id=link["upload_id"])
         two = await r("transcribe_media.link.two_files", "transcribe_media",
                       file_names=["a.mp3", "b.wav"])  # fmt: skip
-        assert put(f"{two['upload_url']}/a.mp3", fake_audio(1, b"a")) == 200
+        assert put(f"{two['upload_url']}/a.mp3", fake_audio(1, b"a")).status_code == 200
         await r("check_upload.partial", "check_upload", upload_id=two["upload_id"])
-        assert put(f"{two['upload_url']}/b.wav", not_audio) == 422
+        assert put(f"{two['upload_url']}/b.wav", not_audio).status_code == 422
         await r("check_upload.partly_failed", "check_upload", upload_id=two["upload_id"])
         bad = await invoke(mcp, "transcribe_media", {"file_names": ["fake.mp3"]})
         bad_id = (bad.structured_content or {})["upload_id"]
-        assert put(f"{(bad.structured_content or {})['upload_url']}/fake.mp3", not_audio) == 422
+        assert (
+            put(f"{(bad.structured_content or {})['upload_url']}/fake.mp3", not_audio).status_code
+            == 422
+        )
         await r("check_upload.failed", "check_upload", upload_id=bad_id)
         fake.lose_replies = 1
         lost = await invoke(mcp, "transcribe_media", {"file_names": ["lost.mp3"]})
         lost_out = lost.structured_content or {}
-        assert put(f"{lost_out['upload_url']}/lost.mp3", fake_audio(2, b"lost")) == 502
+        assert put(f"{lost_out['upload_url']}/lost.mp3", fake_audio(2, b"lost")).status_code == 502
         await r("check_upload.settled", "check_upload", upload_id=lost_out["upload_id"])
         fake.drop_before_store = 1
         unknown = await invoke(mcp, "transcribe_media", {"file_names": ["unknown.mp3"]})
         unknown_out = unknown.structured_content or {}
-        assert put(f"{unknown_out['upload_url']}/unknown.mp3", wav) == 502
+        assert put(f"{unknown_out['upload_url']}/unknown.mp3", wav).status_code == 502
         await r("check_upload.outcome_unknown", "check_upload", upload_id=unknown_out["upload_id"])
         fake.drop_before_store = 0
         late = await invoke(mcp, "transcribe_media", {"file_names": ["late.mp3"]})
@@ -303,7 +323,7 @@ async def http_replies(
                 upload_id=(late.structured_content or {})["upload_id"])  # fmt: skip
         half = await invoke(mcp, "transcribe_media", {"file_names": ["p.mp3", "q.mp3"]})
         half_out = half.structured_content or {}
-        assert put(f"{half_out['upload_url']}/p.mp3", fake_audio(1, b"p")) == 200
+        assert put(f"{half_out['upload_url']}/p.mp3", fake_audio(1, b"p")).status_code == 200
         expire(service, half_out["upload_id"])
         await r("check_upload.partly_expired", "check_upload", upload_id=half_out["upload_id"])
         busy = await invoke(mcp, "transcribe_media", {"file_names": ["busy.mp3"]})
@@ -313,7 +333,7 @@ async def http_replies(
         await r("check_upload.receiving", "check_upload", upload_id=busy_id)
         service.context.uploads._by_id[busy_id].busy = False
         ref = done["results"]["talk.mp3"]["ref"]
-        fake.complete(job_id(ref))
+        fake.complete(refs.parse(ref))
         await r("get_artifact.link", "get_artifact", ref=ref, format="srt")
         await common_scenarios(r, fake, monkeypatch)
         replies = r.replies
@@ -326,13 +346,22 @@ async def http_replies(
         for name, file_name in [("spooled.done", "s.mp3"), ("spooled.reused", "copy.mp3")]:
             out = await invoke(mcp, "transcribe_media", {"file_names": [file_name]})
             link_out = out.structured_content or {}
-            assert put(f"{link_out['upload_url']}/{file_name}", data) == 200
+            assert put(f"{link_out['upload_url']}/{file_name}", data).status_code == 200
             await r(f"check_upload.{name}", "check_upload", upload_id=link_out["upload_id"])
         fake.lose_replies = 1
         out = await invoke(mcp, "transcribe_media", {"file_names": ["r.mp3"]})
         link_out = out.structured_content or {}
-        assert put(f"{link_out['upload_url']}/r.mp3", fake_audio(2, b"replay")) == 200
+        assert put(f"{link_out['upload_url']}/r.mp3", fake_audio(2, b"replay")).status_code == 200
         await r("check_upload.spooled.replayed", "check_upload", upload_id=link_out["upload_id"])
+        failed = refs.parse(
+            r.replies["check_upload.spooled.done"].structured["results"]["s.mp3"]["ref"]
+        )
+        fake.fail(failed, "engine_failed", "the engine stopped")
+        out = await invoke(mcp, "transcribe_media", {"file_names": ["s.mp3"], "resubmit": True})
+        link_out = out.structured_content or {}
+        assert put(f"{link_out['upload_url']}/s.mp3", data).status_code == 200
+        await r("check_upload.spooled.resubmitted", "check_upload",
+                upload_id=link_out["upload_id"])  # fmt: skip
         replies |= r.replies
     return replies
 

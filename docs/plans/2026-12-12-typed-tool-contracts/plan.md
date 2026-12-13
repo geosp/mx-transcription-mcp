@@ -5,7 +5,7 @@ created: 2026-12-12
 updated: 2026-12-12
 risk: standard
 triggers: []
-design_review: { status: passed, rounds: 1, last: 2026-12-12 }
+design_review: { status: changes-requested, rounds: 1, last: 2026-12-12 }
 approved: 2026-12-12
 adr_review: null
 ---
@@ -23,8 +23,8 @@ keys and text. Tool failures add `error.code`: the existing category, or `server
 unexpected fault. A failed transcription stays a successful reply. The suite runs in eager and in
 dynamic discovery; contract tests cover stdio and HTTP; a scripted client shows LLM-free use;
 `v0.2.0` is released. Main risk: a model that drifts from what its tool sends turns that success
-into `output_validation_failed`, so one builder per reply shape writes the payload and its text
-from one model, and CI validates every edge reply.
+into an error, so every reply goes through its model, the text is written from the fields that
+model checks, and CI validates every edge reply.
 
 ```mermaid
 flowchart LR
@@ -46,8 +46,7 @@ The kit work (mcp-service-kit#3) shipped as v0.4.0, and no release of this serve
 - Tool failures return `{"error": {code, message, details}}` beside the unchanged text.
 - Tests: a discovery-mode switch, the suite in both modes in CI, protocol contract tests.
 - A contract client, a generated `docs/tool-contracts.md`, a live runbook, `CHANGELOG.md`, `0.2.0`.
-- **BREAKING** for clients that validate, though nothing is removed: tools advertise schemas,
-  error results gain `structuredContent`, and a success that breaks its schema becomes an error.
+- **BREAKING** for clients that validate, though nothing is removed: tools advertise schemas, error results gain `structuredContent`, and a success that breaks its schema becomes an error.
 
 ### Non-goals
 
@@ -63,7 +62,7 @@ The kit work (mcp-service-kit#3) shipped as v0.4.0, and no release of this serve
 - **`ToolResult`**: what a FastMCP handler returns: text blocks, `structuredContent`, `isError`. A **typed tool** advertises an `outputSchema`; the kit validates its successes, and turns one that breaks the schema into an `output_validation_failed` error after the tool already ran. None is typed today.
 - **eager / dynamic discovery**: `tools/list` shows every service tool, versus only the kit's three tools. The server ships dynamic (the kit's default); `MCP_TOOL_DISCOVERY=eager` opts out. This plan keeps that. A **direct call** is `tools/call` of the tool's name; a **proxied call** goes through `call_tool` with `{name, arguments}`.
 - **access rules**: over HTTP each tool needs its token scope (`read`, `write`, `delete`, `admin`) and a tool the token can't use is hidden; `--no-auth` serves only read tools, on loopback; stdio trusts the local user. "All scopes" below means a token holding the four.
-- **reply model**: the Pydantic class that is the single source of one reply shape's fields and schema. Its **builder** is the one function that fills it from task data, then derives the summary text from it: `message` (equal to the text block) and `next_action` (the call to make next), both in every success's `structuredContent`.
+- **reply model**: the Pydantic class that is the single source of one reply shape's fields and schema. A **builder** fills a shared shape from task data; every reply's fields, and the summary text written from them, go through `reply()`, which checks them against the model and adds `message` (equal to the text block) and `next_action` (the call to make next), both in every success's `structuredContent`.
 - **job view**: the job fields four tools share (ref, status, stage, progress, source, …). A **gone job** is a ref the backend no longer has: `get_work_status` replies `status: not_found` or `deleted`.
 - **result summary**: what the backend reports about a finished transcript (language, counts, model, warnings), shown in the job view and by `get_transcript`.
 - **transcript mode**: `get_transcript` returns timestamped `segments` or plain `text`, a bounded piece at a time, with `next_cursor` for the next piece.
@@ -93,7 +92,8 @@ in both discovery modes.
 ### R3 · A schema rejects the wrong branch
 
 A reply missing a key its branch requires, or holding a key only another branch carries, must fail
-validation against the advertised schema.
+validation against the advertised schema. A transport's branch is its own open schema (D4), so the
+server's model, not the schema, refuses another transport's key.
 - **Given** an HTTP server, **when** a client reads `get_artifact`'s schema, **then** `download_url` is required and `path` isn't a property.
 - **Given** a text-mode reply with `text` removed, or with `segments` added, **when** it is validated, **then** it fails.
 
@@ -137,7 +137,7 @@ and the job's error code.
 ### R10 · Access rules don't change
 
 Who can see and call each service tool must stay as today, in both discovery modes.
-- **Given** a `read`-only token in dynamic mode, **when** it searches `transcribe_media` by name, **then** nothing is found, and `call_tool` refuses it.
+- **Given** a `read`-only token in dynamic mode, **when** it searches `transcribe_media` by name, **then** `transcribe_media` isn't among the hits (the kit ranks the visible tools instead), and `call_tool` and a direct `tools/call` refuse it.
 
 ### R11 · The whole suite passes in both modes
 
@@ -237,12 +237,12 @@ merge. Rejected (owner): `v0.1.0`, which the untyped baseline reports. Details: 
 
 ## Risks
 
-- A model drifts from what a tool sends → that success becomes `output_validation_failed`. One builder per shape (D3), every edge reply validated in both modes, mutation checks (R2, R3).
+- A model drifts from what a tool sends → that success becomes `server_error` when the model refuses a key or a type (the log names the model and the refused keys, never values), or `output_validation_failed` when only a branch clause refuses it. Every reply goes through its model (D3), every edge reply is validated in both modes, mutation checks (R2, R3). An upload's per-file result is recorded after the backend may have acted, so it leaves out a refused key instead of failing.
 - A real reply the fake never produced breaks a schema in production → fix forward with a `v0.2.x` that loosens the model (Rollout).
 - A newer backend sends a value outside a set the schema enumerates → D5 enumerates only sets the backend client already enforces.
 - A client shown only `structuredContent` loses the next action on errors → `error.message` repeats the full text (D6).
 - FastMCP 4.3 breaks the kit's hooks → the cap (D1).
-- CI runs ~40 s longer on each Python version it tests (3.12, 3.13) → accepted (D7).
+- CI runs the suite in both modes on each Python version it tests (3.12, 3.13); after phase 02 it takes ~80 s per mode locally (497 tests; ~67 s before phase 02), and the mode-pinned contract grids run identically in both steps → accepted (D7).
 
 ## Rollout & rollback
 
@@ -257,11 +257,9 @@ rollback is a revert; after, clients re-pin the last good `v0.2.x` (no untyped r
 
 ## Impact
 
-- Packages / directories: `src/mx_transcription_mcp/` (`replies.py`, `results.py`, `service.py`,
-  `features/`, `tasks/`, `files/`), `tests/`, `docs/`, `scripts/`, `README.md`, `CHANGELOG.md`,
-  `pyproject.toml`, `uv.lock`, `.github/workflows/ci.yml`.
+- Packages / directories: `src/mx_transcription_mcp/` (`replies.py`, `results.py`, `service.py`, `features/`, `tasks/`, `files/`), `tests/`, `docs/`, `scripts/`, `README.md`, `CHANGELOG.md`, `pyproject.toml`, `uv.lock`, `.github/workflows/ci.yml`.
 - Data: none.
-- Jobs / APIs: every tool's advertised metadata and error results; upload/download routes unchanged.
+- Jobs / APIs: every tool's advertised metadata and error results; upload routes keep a file's result when its model refuses a key (I27); download routes unchanged.
 
 ## Links
 
@@ -281,3 +279,4 @@ rollback is a revert; after, clients re-pin the last good `v0.2.x` (no untyped r
 ## Decision log
 
 <!-- One dated line per change made after approval. -->
+- 2026-12-12 · phase 02 impl-review round 1: R3 now says a transport's branch is its own open schema, so the model, not the schema, refuses another transport's key (I29; wording, required behavior unchanged, matches D4); Summary and Risks say a model refusal gives `server_error` with the refused keys logged (I34); Risks has the measured CI time (I48); R10's scenario says a search by name doesn't return the hidden tool, not that it returns nothing, which the kit can't give (I39).

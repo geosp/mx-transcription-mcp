@@ -9,15 +9,16 @@ enforce their branches.
 from __future__ import annotations
 
 import json
-from typing import Any, get_args
+from typing import Any, get_args, get_type_hints
 
 import pytest
 from jsonschema.validators import validator_for
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from mx_transcription_mcp import replies as r
 from mx_transcription_mcp.backend.errors import Category
-from mx_transcription_mcp.backend.models import EngineOut, OptionSpec
+from mx_transcription_mcp.backend.models import EngineOut, JobStatus, OptionSpec
+from mx_transcription_mcp.files.links import UploadGrant
 from mx_transcription_mcp.results import reply
 from mx_transcription_mcp.tasks.status import RESULT_KEYS
 
@@ -230,6 +231,9 @@ def test_every_field_is_described(model: type[BaseModel]) -> None:
 
 def test_vocabularies_match_their_sources() -> None:
     assert set(get_args(r.CategoryName)) == {str(c) for c in Category}
+    assert set(get_args(r.WorkStatus)) == {*get_args(JobStatus), "not_found", "deleted"}
+    upload_status = r.CheckUploadReply.model_fields["status"].annotation
+    assert upload_status == get_type_hints(UploadGrant.status)["return"]
     assert get_args(r.EngineState) == get_args(EngineOut.model_fields["state"].annotation)
     assert get_args(r.CapabilitiesSource) == get_args(
         EngineOut.model_fields["capabilities_source"].annotation
@@ -387,6 +391,31 @@ def test_the_upload_result_schema_enforces_its_branches() -> None:
     assert not check({**failed, "ref": "transcription:x"})
     assert not check({"status": "done", "ref": "transcription:x"})
     assert not check({"status": "failed", "category": "invalid"})
+
+
+class WiderPiece(r.GetTranscriptReply):
+    words_total: int | r.Absent = Field(None, description="Segments mode: the words that came")
+
+
+class WiderResult(r.UploadFileResult):
+    note: str | r.Absent = Field(None, description="Done: a note")
+
+
+FAILED = {"status": "failed", "category": "invalid", "detail": "empty"}
+
+
+@pytest.mark.parametrize(
+    ("model", "other_branch", "key"),
+    [(WiderPiece, TEXT_PIECE, "words_total"), (WiderResult, FAILED, "note")],
+    ids=["transcript", "upload-result"],
+)
+def test_a_key_added_to_one_branch_is_forbidden_in_the_other(
+    model: type[BaseModel], other_branch: dict[str, Any], key: str
+) -> None:
+    schema = r.output_schema(model)
+    check = validator_for(schema)(schema)
+    assert check.is_valid(other_branch)
+    assert not check.is_valid({**other_branch, key: 3 if key == "words_total" else "x"})
 
 
 def test_the_work_status_schema_enforces_its_branches() -> None:

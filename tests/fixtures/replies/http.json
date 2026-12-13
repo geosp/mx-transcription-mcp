@@ -307,6 +307,29 @@
   "text": "Upload <upload-11>: done.\nr.mp3: done transcription:0000000000000000000000000000002e\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
   "tool": "check_upload"
  },
+ "check_upload.spooled.resubmitted": {
+  "structured": {
+   "message": "Upload <upload-12>: done.\ns.mp3: done transcription:0000000000000000000000000000002f\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+   "next_action": "Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+   "results": {
+    "s.mp3": {
+     "job_status": "queued",
+     "ref": "transcription:0000000000000000000000000000002f",
+     "replayed": false,
+     "resubmitted_after": "transcription:0000000000000000000000000000002d",
+     "reused": false,
+     "size_bytes": 785,
+     "status": "done",
+     "uploads": 1
+    }
+   },
+   "status": "done",
+   "upload_id": "<upload-12>",
+   "waiting_for": []
+  },
+  "text": "Upload <upload-12>: done.\ns.mp3: done transcription:0000000000000000000000000000002f\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+  "tool": "check_upload"
+ },
  "check_upload.spooled.reused": {
   "structured": {
    "message": "Upload <upload-10>: done.\ncopy.mp3: done transcription:0000000000000000000000000000002d\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",

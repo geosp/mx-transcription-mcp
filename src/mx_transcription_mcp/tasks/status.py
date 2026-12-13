@@ -122,10 +122,14 @@ def result_summary(job: TranscriptionJob) -> dict[str, Any] | None:
                 summary[key] = result[key]
             else:
                 dropped.append(key)
-    engine = result.get("engine")
-    if engine is not None and not isinstance(engine, str):
-        dropped.append("engine")
-    summary["engine"] = engine if isinstance(engine, str) else job.engine
+    # The summary always names an engine, so one of another type (null included) can't be left
+    # out: the job's own engine stands in, as it does when the result names none.
+    if fits(ResultSummary, "engine", result.get("engine")):
+        summary["engine"] = result["engine"]
+    else:
+        summary["engine"] = job.engine
+        if "engine" in result:
+            logger.info("replaced engine with the job's in a reply: unexpected type")
     raw = result.get("warnings") or []
     if not isinstance(raw, list):
         dropped.append("warnings")

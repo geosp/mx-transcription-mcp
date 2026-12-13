@@ -22,7 +22,7 @@ Not to be confused with `backend/models.py`, the backend contract's models.
 from __future__ import annotations
 
 from functools import cache
-from typing import Any, Literal, Self, TypeAlias, get_args
+from typing import Any, Literal, TypeAlias, get_args
 
 from pydantic import (
     BaseModel,
@@ -30,12 +30,14 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
+    ValidationInfo,
     create_model,
-    model_validator,
+    field_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
 
 from .backend.models import JobStatus
+from .files.links import UploadStatus
 
 Absent: TypeAlias = SkipJsonSchema[None]
 """For a key present only in some replies: optional, and never `null` in the schema."""
@@ -50,11 +52,7 @@ CategoryName = Literal[
     "invalid", "not_found", "not_ready", "conflict", "engine_disabled", "engine_unavailable",
     "too_large", "backend_auth", "backend_unavailable", "backend_incompatible", "outcome_unknown",
 ]  # fmt: skip
-WorkStatus = Literal["queued", "running", "complete", "failed", "cancelled", "not_found", "deleted"]
-UploadStatus = Literal[
-    "waiting", "receiving", "partial", "done", "failed", "partly_failed", "expired",
-    "partly_expired",
-]  # fmt: skip
+WorkStatus = Literal[JobStatus, Literal["not_found", "deleted"]]
 Mode = Literal["segments", "text"]
 
 TIME = "an ISO 8601 time in UTC"
@@ -64,13 +62,12 @@ REF = "the transcription's ref, transcription:<id>, which the other tools take"
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    @model_validator(mode="after")
-    def _absent_is_never_null(self) -> Self:
-        absent = _absent_fields(type(self))
-        nulls = sorted(n for n in self.model_fields_set if n in absent and getattr(self, n) is None)
-        if nulls:
-            raise ValueError(f"leave {', '.join(nulls)} out rather than null")
-        return self
+    @field_validator("*")
+    @classmethod
+    def _absent_is_never_null(cls, value: Any, info: ValidationInfo) -> Any:
+        if value is None and info.field_name in _absent_fields(cls):
+            raise ValueError(f"leave {info.field_name} out rather than null")
+        return value
 
 
 @cache
@@ -87,6 +84,13 @@ def dump(model: type[BaseModel], fields: dict[str, Any]) -> dict[str, Any]:
     should be left out raises `ValidationError`.
     """
     return model.model_validate(fields).model_dump(mode="json", exclude_unset=True)
+
+
+def refused_keys(exc: ValidationError) -> list[str]:
+    """The top-level keys a model refused, never their values: safe to log, and enough to find
+    what drifted. Deeper path parts are left out: they can be names a client chose (file names).
+    """
+    return sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]})
 
 
 @cache
@@ -132,6 +136,33 @@ def _branch(key: str, values: list[str], require: list[str], forbid: list[str]) 
     if forbid:
         then["not"] = _one_of_keys(forbid)
     return {"if": {"properties": {key: test}, "required": [key]}, "then": then}
+
+
+def _branches(key: str, marks: dict[str, str], require: dict[str, list[str]] | None = None) -> Any:
+    """A `json_schema_extra` with one `_branch` clause per value of `key`, from the model's fields.
+
+    `marks` maps each value to the start of the descriptions of the keys only that value's
+    replies carry ("Text mode:", "Done:"): those keys are forbidden in every other branch. A
+    branch requires its keys in `require`, or else all of them. Read from the fields when the
+    schema is built, so a key added to one branch is forbidden in the others.
+    """
+
+    def extra(schema: dict[str, Any], model: type[BaseModel]) -> None:
+        own = {
+            value: [n for n, f in model.model_fields.items() if (f.description or "").startswith(m)]
+            for value, m in marks.items()
+        }
+        schema["allOf"] = [
+            _branch(
+                key,
+                [value],
+                (require or {}).get(value, keys),
+                [k for other, ks in own.items() if other != value for k in ks],
+            )
+            for value, keys in own.items()
+        ]
+
+    return extra
 
 
 def _keys(model: type[BaseModel], *, required: bool) -> list[str]:
@@ -505,22 +536,13 @@ class SegmentOut(_Model):
     words: list[WordOut] | Absent = Field(None, description="Its words, when include_words is set")
 
 
-_SEGMENTS_KEYS = ["offset", "returned", "segments"]
-_TEXT_KEYS = ["text", "char_start", "char_end", "start_seconds", "end_seconds"]
-
-
 class GetTranscriptReply(_Replied):
     """A summary plus one bounded piece of the transcript, and a cursor while more is left.
     Mode segments carries offset, returned and segments; mode text carries text, char_start,
     char_end, start_seconds and end_seconds."""
 
     model_config = ConfigDict(
-        json_schema_extra={
-            "allOf": [
-                _branch("mode", ["segments"], _SEGMENTS_KEYS, _TEXT_KEYS),
-                _branch("mode", ["text"], _TEXT_KEYS, _SEGMENTS_KEYS),
-            ]
-        }
+        json_schema_extra=_branches("mode", {"segments": "Segments mode:", "text": "Text mode:"})
     )
 
     summary: TranscriptSummary = Field(description="The transcription's summary")
@@ -584,21 +606,16 @@ class GetArtifactLinkReply(_ArtifactFields):
 # -- check_upload ----------------------------------------------------------------------------
 
 
-_DONE_KEYS = ["ref", "job_status", "replayed", "reused", "uploads", "resubmitted_after", "settled"]
-_FAILED_KEYS = ["category", "detail", "code", "sha256"]
-
-
 class UploadFileResult(_Model):
     """What one uploaded file started, or why it failed. A done result carries ref and
     job_status; a failed one carries category and detail."""
 
     model_config = ConfigDict(
-        json_schema_extra={
-            "allOf": [
-                _branch("status", ["done"], ["ref", "job_status"], _FAILED_KEYS),
-                _branch("status", ["failed"], ["category", "detail"], _DONE_KEYS),
-            ]
-        }
+        json_schema_extra=_branches(
+            "status",
+            {"done": "Done:", "failed": "Failed"},
+            require={"done": ["ref", "job_status"], "failed": ["category", "detail"]},
+        )
     )
 
     status: Literal["done", "failed"] = Field(description="done or failed")

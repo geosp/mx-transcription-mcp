@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +15,7 @@ from mcp_types import ToolAnnotations
 from pydantic import SecretStr
 
 from mx_transcription_mcp.service import MxtMCPService
-from mx_transcription_mcp.tasks import refs
+from mx_transcription_mcp.tasks import discovery, refs
 
 from .conftest import (
     Discovery,
@@ -135,6 +135,14 @@ async def test_describe_backend_lists_engines_limits_and_server(
     assert out["upload"]["max_bytes"] == fake.max_bytes
     assert out["server"]["transport"] == "stdio" and out["server"]["max_wait_s"] == 60
     assert out["next_action"] and out["message"]
+
+
+async def test_describe_backend_reports_the_wait_limit_it_enforces(
+    client: Client[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(discovery, "MAX_WAIT_S", 30.0)
+    out = await call(client, "describe_backend")
+    assert out["server"]["max_wait_s"] == 30
 
 
 async def test_describe_backend_reports_an_unreachable_backend(tmp_path: Path, roots: Path) -> None:
@@ -419,12 +427,27 @@ async def test_a_result_value_of_another_type_is_left_out(
     assert not {"language", "segment_count"} & set(transcript["summary"])
     listed = await call(client, "list_transcriptions")
     assert "detected_language" not in listed["items"][0]
-    logged = {r.getMessage() for r in caplog.records if "left out" in r.getMessage()}
+    logged = {r.getMessage() for r in caplog.records if "a reply" in r.getMessage()}
     assert logged == {
-        "left out language, segment_count, engine, warnings, features from a reply: "
-        "unexpected type",
+        "left out language, segment_count, warnings, features from a reply: unexpected type",
         "left out detected_language from a reply: unexpected type",
+        "replaced engine with the job's in a reply: unexpected type",
     }
+
+
+async def test_a_null_result_engine_is_replaced_by_the_jobs(
+    client: Client[Any], fake: FakeBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="mx_transcription_mcp")
+    job = fake.add_job(status="complete")
+    fake.jobs[job]["result"]["engine"] = None
+    summary = (await call(client, "get_work_status", ref=refs.make(job)))["result"]
+    assert summary["engine"] == fake.jobs[job]["engine"]
+    del fake.jobs[job]["result"]["engine"]  # absent: the job's engine, as before, unlogged
+    summary = (await call(client, "get_work_status", ref=refs.make(job)))["result"]
+    assert summary["engine"] == fake.jobs[job]["engine"]
+    logged = [r.getMessage() for r in caplog.records if "a reply" in r.getMessage()]
+    assert logged == ["replaced engine with the job's in a reply: unexpected type"]
 
 
 # -- get_transcript -------------------------------------------------------------------------
@@ -604,18 +627,6 @@ async def test_a_cancel_that_arrives_too_late(client: Client[Any], fake: FakeBac
 
 
 # -- delete_transcription, configure_engines ------------------------------------------------
-
-
-@pytest.fixture
-async def admin_client(
-    fake: FakeBackend, tmp_path: Path, roots: Path, admin_key: str
-) -> AsyncIterator[Client[Any]]:
-    service = asgi_service_for(
-        fake, tmp_path, enable_admin_tools=True, enable_delete_tools=True,
-        backend_admin_key=SecretStr(admin_key),
-    )  # fmt: skip
-    async with mcp_client_for(service) as mcp:
-        yield mcp
 
 
 async def test_delete_needs_the_ref_repeated(admin_client: Client[Any], fake: FakeBackend) -> None:

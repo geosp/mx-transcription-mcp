@@ -122,9 +122,11 @@ reasons.
   keys (`health_error`, `next_offset`, text-mode `char_start`…) stay present as `null`.
 - Schema side: always-set fields are required; nullable-but-always-set fields are required with
   `X | None`; conditional fields are optional. Every field has a `Field(description=…)`.
-- Text and structure come from one instance: the builder fills the data fields, derives the
-  summary lines from the model, sets `message` / `next_action`, then serializes (the `reply()`
-  helper keeps the text block equal to `message`).
+- Text and structure come from the same fields: a tool assembles the reply's fields (itself, or
+  from the builders below), writes the summary lines from them, and `reply()` validates the
+  fields through the model, sets `message` / `next_action` and keeps the text block equal to
+  `message`. Validation is strict and the dump uses `exclude_unset`, so the structured content
+  equals the fields the text was written from (phase 02 impl-review I31).
 - The module is `src/mx_transcription_mcp/replies.py`, so it can't be confused with
   `backend/models.py` (the backend contract's models).
 - Models set `extra="forbid"`, so a builder can't emit an undeclared key; the schema generator then
@@ -133,8 +135,9 @@ reasons.
 - Numbers copied from the backend (`duration_seconds`, `progress_detail`, result values) are typed
   `int | float` (JSON `number`), never `float`: Pydantic would turn `60` into `60.0` and the text
   would read "60.0 s". The parity fixtures include integer-valued numbers.
-- A builder is one function per reply shape (e.g. the job view, a transcript piece, an upload
-  file's result); tools call builders, never construct replies themselves.
+- A shape more than one reply uses has one builder (the job view, a transcript piece, an upload
+  file's result, `server_view`, `submitted_view`, `waited_view`, `linked_view`). A tool may
+  assemble its own top-level fields, but every reply goes through `reply()` and its model.
 - R4's parity check: before converting a tool, record its replies from the existing fake-backend
   scenarios (both transports), then assert key-for-key and text equality after.
 
@@ -185,7 +188,11 @@ mx-transcription writes it (`workers/cpu_activities.py::_summary` at `8c229eb`: 
 str|null, `language_probability` number|null, counts integer, `features{…}` object, …), and the
 builder keeps a value only when its type fits, as `result_summary` already does for `features`
 (`isinstance(..., dict)`), and keeps turning warnings into strings (`str(w)`). A dropped value is
-logged by field name only.
+logged by field name only. The summary always names an engine, so a result `engine` of another
+type, `null` included, is replaced by the job's own engine (as an absent one always was), and the
+replacement is logged (phase 02 impl-review I35); before phase 02 a `null` passed through.
+`warnings` are checked as a list, not with `fits`: the model types the scrubbed strings, not the
+raw list.
 
 Inherently open maps stay open objects with descriptions: engine `options` values (their types
 are in `describe_backend`'s option specs), `ready.checks`, `features`.
@@ -285,6 +292,18 @@ Error result of a mapped failure:
 - **Recorded fixtures** (phase 02 task 1.1) normalize generated job ids, link tokens, times, the
   random ports in upload/download URLs and curl commands, and pytest temp paths (which hold the
   local username; commit 479c476 removed such paths from demo records).
+- **Evidence (phase 02, 2026-12-12).**
+  - The fixtures match the untyped replies: `test_reply_parity.py` and the fixtures from `c81ca4a`,
+    run against the phase's base `4932b30` (the helper that reads `outputSchema` tolerating its
+    absence), pass on both transports, the `*.no_result` scenarios included.
+  - Renaming one reply key (`delete_transcription`'s `deleted`, in its model and builder) fails
+    the parity test on both transports.
+  - Review fixes added five scenarios (`rarer_scenarios`, `check_upload.spooled.resubmitted`),
+    recorded last so no earlier ref moved: the 103 earlier entries are unchanged.
+  - `uv lock --check`, ruff, `ruff format --check` and mypy (72 files) are clean; the suite passes
+    497/497 with `--tool-discovery eager` (79.6 s) and with `dynamic` (77.5 s).
+  - An exact-name `search_tools` query for a tool the token can't see returns the visible tools
+    ranked by relevance, not an empty list; the scope test asserts the tool isn't among them.
 
 ## D8 · Docs generated from the models
 
