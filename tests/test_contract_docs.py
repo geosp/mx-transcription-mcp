@@ -16,8 +16,9 @@ from jsonschema.validators import validator_for
 from pydantic import BaseModel, Field
 
 from mx_transcription_mcp import replies as r
-from mx_transcription_mcp.backend.errors import Category, classify_response
+from mx_transcription_mcp.backend.errors import Category
 from mx_transcription_mcp.results import SERVER_ERROR
+from mx_transcription_mcp.tasks.status import FAILURE_ACTIONS
 from scripts import gen_contract_docs as gen
 
 from .test_tool_contracts import reply_models
@@ -52,10 +53,19 @@ def test_the_code_table_lists_every_code() -> None:
 
 
 def test_the_code_table_says_where_an_unknown_backend_code_goes() -> None:
-    fallback = classify_response(409, {"code": "a_code_not_known_yet"}, write=False).category
+    """The fallback is pinned here, not asked of the classifier the generator asks, so changing
+    it is a decision this test makes visible (I100)."""
     codes = gen.generated_part(gen.PAGE.read_text()).split("### Error codes", 1)[1]
-    assert f"A backend code not listed here becomes `{fallback}`" in codes
+    assert "A backend code not listed here becomes `conflict`" in codes
     assert "is the default" in codes  # a tool or a backend code can give a more specific one
+
+
+def test_the_job_failure_codes_listed_are_the_ones_with_next_actions() -> None:
+    """The page lists the job failure codes from a written description: it must name exactly
+    the codes the server has a next action for, so a new code can't leave the page stale (I98)."""
+    description = r.JobErrorView.model_fields["code"].description or ""
+    listed = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", description.split("(open", 1)[0]))
+    assert listed == set(FAILURE_ACTIONS)
 
 
 def test_rows_reach_objects_inside_nullable_lists_and_maps() -> None:

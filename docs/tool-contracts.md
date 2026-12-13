@@ -123,11 +123,12 @@ has `status: failed` (or `cancelled`) and the job's own `error` (`{code, message
 `isError` tells the two apart. The [example replies](#example-replies) show a failed job.
 
 **Failures with no code.** These never reach a tool, so their result has a text block and no
-`structuredContent`. Unlike a tool's own results, their text differs between direct and proxied
-calls, so branch on the missing code, not the text:
+`structuredContent`. Branch on the missing code, not the text: the text comes from the
+framework, and for an unknown tool it differs between direct and proxied calls.
 
 - arguments that break the tool's `inputSchema` (`list_transcriptions(limit=201)`);
-- an unknown tool name, and a tool hidden from the caller (it reads as unknown);
+- an unknown tool name, and a tool hidden from the caller (it reads as unknown; a proxied call
+  prefixes the text with `Error calling tool 'call_tool':`);
 - over HTTP, a missing or wrong bearer token, which is refused with HTTP 401 before any MCP
   result, so it surfaces as a transport error.
 
@@ -177,6 +178,10 @@ only with `overwrite: true`.
    `receiving` or `partial`. Each file's result is `done`, with its `ref`, or `failed`, with its
    `category`, its `detail` and, when the backend gave one, its `code`.
 
+A new link and a new upload of the same file make a new transcription (unless the operator turns
+on spooled uploads, which match files by their bytes). Before uploading again after a lost
+`check_upload` result, look for the job with `list_transcriptions`.
+
 `get_artifact` over HTTP returns a `download_url` that needs no token and expires
 (`expires_in_s`; the operator sets the lifetime with `MX_TRANSCRIPTION_MCP_DOWNLOAD_LINK_TTL_S`).
 It serves `Range` requests. Compare the bytes with
@@ -198,14 +203,18 @@ lists them too.
   `char_start` and `char_end` place it in the transcript text, so the pieces join to exactly
   that text. An empty piece (a time range with no speech) has those fields and its times
   `null`.
-- A cursor keeps the first piece's mode, time range and sizes. It is opaque and belongs to one
-  transcription: another transcription's cursor, or an edited one, is refused as `invalid`.
+- A cursor keeps the first piece's mode, time range and sizes. Treat it as opaque and pass it
+  back unchanged. It isn't signed: another transcription's cursor, or one that doesn't decode,
+  is refused as `invalid`, but an edited cursor for the same transcription is read as it says.
 
 `list_transcriptions` pages newest first: `limit` jobs from `offset`, with `next_offset` `null`
 on the last page.
 
-`wait_s`, on the tools that take it, waits up to that many seconds for the job to finish. A
-wait that runs out is a success with `waited_out: true`: call again to keep waiting.
+`wait_s` waits up to that many seconds. On the tools that follow a job (`get_work_status`,
+`cancel_transcription`, and `transcribe_media` over stdio), a wait that runs out is a success
+with `waited_out: true`: call again to keep waiting. `check_upload` waits for the upload instead
+and has no `waited_out`: its `status` is still `waiting`, `receiving` or `partial` when the wait
+runs out. Over HTTP, `transcribe_media` returns its upload link at once.
 
 ## Versioning
 
@@ -228,8 +237,11 @@ against the release notes before you accept it, and never adapt to it silently.
 
 The server had no release before `0.2.0`; its untagged builds report `0.1.0`. For a client:
 
-- **Unchanged:** tool names and arguments, every success's keys, values and text (`message` and
-  `next_action` included), the error text, links and cursors. An agent sees no difference.
+- **Unchanged:** tool names and arguments, every success's keys and text (`message` and
+  `next_action` included), the text of the errors a tool reports, links and cursors. Values are
+  unchanged too, except in the transcription's result summary: a value of an unexpected type is
+  left out, and an engine that isn't a string is replaced by the job's own. An agent sees no
+  difference.
 - **New:** every tool advertises an `outputSchema`, and an error from a tool carries the error
   envelope beside its text.
 - **Changed:** a success that breaks its schema now arrives as an error

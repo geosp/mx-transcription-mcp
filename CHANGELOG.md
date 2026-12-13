@@ -34,8 +34,10 @@ an LLM: [docs/tool-contracts.md](docs/tool-contracts.md).
 - An unexpected fault while a reply is being built is `server_error`, without the exception's
   message.
 
-Success replies keep their keys, values and text, and error results keep their text. Tool
-names, arguments, links and cursors don't change.
+Success replies keep their keys and text, and the errors a tool reports keep their text. Values
+are kept too, except in a transcription's result summary, which leaves out a value of an
+unexpected type and replaces an engine that isn't a string with the job's own. Tool names,
+arguments, links and cursors don't change.
 
 ### Upgrading
 

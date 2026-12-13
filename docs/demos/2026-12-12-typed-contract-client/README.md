@@ -56,8 +56,10 @@ modes, and writes one record to commit.
 
 2. Put the backend URL and both keys in the environment as step 3 of the demos README does.
    Then set the media folder and turn on the delete and admin tools, so the run covers every
-   tool. Its `configure_engines` call sets the default engine already in use, and the job it
-   deletes is the one it just cancelled.
+   tool. Its `configure_engines` call sets the default engine already in use, read again just
+   before the call. The only job it deletes is the one it submitted and cancelled in the same
+   run. If that submission returns a job an earlier, interrupted run left, the run records a
+   FAIL naming it and leaves it alone: delete it, then run again.
 
    ```bash
    export MXT_DEMO_MEDIA=/tmp/mxt-media
@@ -86,35 +88,37 @@ modes, and writes one record to commit.
    done
 
    # HTTP: a token made in the environment only, and a token file holding its hash. The token
-   # has every scope, so the delete and admin tools aren't hidden from it.
-   mkdir -p -m 700 /tmp/mxt-contract
+   # has every scope, so the delete and admin tools aren't hidden from it. mktemp makes a new
+   # folder that only you can open, so nobody else can add a token to the file.
+   SECRETS=$(mktemp -d)
    export MXT_MCP_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
    uv run python -c 'import json, os; from mx_transcription_mcp.auth import hash_token; print(json.dumps([{"name": "contract-client", "sha256": hash_token(os.environ["MXT_MCP_TOKEN"]), "scopes": ["read", "write", "delete", "admin"]}]))' \
-     > /tmp/mxt-contract/tokens.json
-   trap 'kill $server 2> /dev/null' INT  # Ctrl-C stops the server too
-   for mode in eager dynamic; do
-     if curl -so /dev/null http://127.0.0.1:8331/; then
-       echo "port 8331 is in use, maybe by a server from an earlier run: stop it first"; break
-     fi
-     MCP_TOOL_DISCOVERY=$mode MX_TRANSCRIPTION_MCP_TOKENS_FILE=/tmp/mxt-contract/tokens.json \
-       MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL=http://127.0.0.1:8331 \
-       uv run mx-transcription-mcp --mode http --port 8331 2> /tmp/mxt-contract/http-$mode.log &
-     server=$!
-     for _ in $(seq 60); do curl -so /dev/null http://127.0.0.1:8331/mcp && break; sleep 0.5; done
-     echo >> "$REC"
-     uv run python $DEMO/contract_client.py --transport http --mode $mode \
-       --url http://127.0.0.1:8331/mcp "${FILES[@]}" | sed 's/^#/##/' >> "$REC" \
-       || echo "FAILED: http $mode; see $REC"
-     kill $server; wait $server || true  # a stopped server exits 143
-   done
-   trap - INT
+     > "$SECRETS/tokens.json"
+   (  # a subshell, so the Ctrl-C trap that stops the server ends with the loop
+     trap 'kill $server 2> /dev/null' INT
+     for mode in eager dynamic; do
+       if curl -so /dev/null http://127.0.0.1:8331/; then
+         echo "port 8331 is in use, maybe by a server from an earlier run: stop it first"; break
+       fi
+       MCP_TOOL_DISCOVERY=$mode MX_TRANSCRIPTION_MCP_TOKENS_FILE="$SECRETS/tokens.json" \
+         MX_TRANSCRIPTION_MCP_PUBLIC_BASE_URL=http://127.0.0.1:8331 \
+         uv run mx-transcription-mcp --mode http --port 8331 2> "$SECRETS/http-$mode.log" &
+       server=$!
+       for _ in $(seq 60); do curl -so /dev/null http://127.0.0.1:8331/mcp && break; sleep 0.5; done
+       echo >> "$REC"
+       uv run python $DEMO/contract_client.py --transport http --mode $mode \
+         --url http://127.0.0.1:8331/mcp "${FILES[@]}" | sed 's/^#/##/' >> "$REC" \
+         || echo "FAILED: http $mode; see $REC"
+       kill $server; wait $server || true  # a stopped server exits 143
+     done
+   )
    ```
 
 4. Check the record for leaks. The check must print `no token, key or local path`:
 
    ```bash
    if grep -nF -e "$MX_TRANSCRIPTION_MCP_BACKEND_API_KEY" -e "$MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY" \
-        -e "$MXT_MCP_TOKEN" -e "$HOME" -e "$MXT_DEMO_MEDIA" -e /tmp/ "$REC" \
+        -e "$MXT_MCP_TOKEN" -e "$HOME" -e "$MXT_DEMO_MEDIA" -e "$SECRETS" -e /tmp/ "$REC" \
       || grep -nE '/(uploads|files)/[A-Za-z0-9_-]{20,}' "$REC"; then
      echo "LEAK: fix the record before committing it"
    else
@@ -125,7 +129,7 @@ modes, and writes one record to commit.
 5. Read the record. Each of the four runs must end with `0 failed check(s).`, and none may have
    printed `FAILED`. Then add the
    sign-off from the template, put your name and the date in it, and commit the record with a row
-   in [the demos README](../README.md). Delete `/tmp/mxt-contract` afterwards.
+   in [the demos README](../README.md). Delete the token folder afterwards: `rm -r "$SECRETS"`.
 
 ### Record template
 

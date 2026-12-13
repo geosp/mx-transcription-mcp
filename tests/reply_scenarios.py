@@ -368,7 +368,7 @@ async def http_replies(
 
 TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)")
 PORT = re.compile(r"127\.0\.0\.1:\d+")
-LINK_TOKEN = re.compile(r"(/uploads/|/files/)[A-Za-z0-9_-]{30,}")
+LINK_TOKEN = re.compile(r"(/uploads/|/files/)[A-Za-z0-9_-]{20,}")
 
 
 def normalize(replies: dict[str, Reply], tmp_path: Path) -> dict[str, Any]:

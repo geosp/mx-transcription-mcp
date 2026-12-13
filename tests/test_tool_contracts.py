@@ -40,6 +40,7 @@ from mx_transcription_mcp.tasks import refs
 from .conftest import (
     Discovery,
     LiveServer,
+    all_tools_env,
     asgi_service_for,
     mcp_client_for,
     search_hit,
@@ -170,13 +171,14 @@ class Setting:
                 async with s.client("owner") as mcp:
                     yield Cell(transport, mode, client_send(mcp), inputs, server_info(mcp))
         else:
-            env = server_env(self.live_fake.url, fake.api_key, discovery=mode) | {
-                "MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS": "true",
-                "MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS": "true",
-                "MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY": admin_key,
-                "MX_TRANSCRIPTION_MCP_FILE_ROOTS": str(inputs),
-                "MX_TRANSCRIPTION_MCP_OUTPUT_DIR": str(root / "out"),
-            }
+            env = (
+                server_env(self.live_fake.url, fake.api_key, discovery=mode)
+                | all_tools_env(admin_key)
+                | {
+                    "MX_TRANSCRIPTION_MCP_FILE_ROOTS": str(inputs),
+                    "MX_TRANSCRIPTION_MCP_OUTPUT_DIR": str(root / "out"),
+                }
+            )
             session = StdioSession(env)
             try:
                 server = session.initialize()["serverInfo"]
@@ -450,4 +452,6 @@ async def test_invalid_arguments_fail_without_a_code(
     for result in results:
         assert result.get("isError") is True, result
         assert "structuredContent" not in result, result
-        assert result["content"][0]["text"], result
+        text = result["content"][0]["text"]
+        # The argument's refusal, not another failure with no code, such as an unknown tool.
+        assert "limit" in text and "Unknown tool" not in text, text

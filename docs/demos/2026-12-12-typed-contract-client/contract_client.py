@@ -13,12 +13,14 @@ tools programmatically") and this server's contract (`docs/tool-contracts.md`):
 - On `output_validation_failed` it keeps the rejected reply from `error.details` and doesn't
   retry, because the tool already ran.
 
-It submits a file and a broken one, waits for both, lists jobs, and reads every piece of the
-transcript in both modes by cursor. Then it gets an SRT artifact, reads the failed job as a
-successful reply, and triggers a coded error (a failed job has no transcript: `not_ready`).
-Last, it submits a third job and cancels it at once; when the server offers them, it deletes
-that job and calls `configure_engines` with the default engine already in use, which changes
-nothing. It prints a Markdown record and exits non-zero if any check fails.
+It submits a file and a broken one (with `resubmit`, so a job an earlier run left failed is
+replaced), waits for both, lists jobs, and reads every piece of the transcript in both modes by
+cursor. Then it gets an SRT artifact, reads the failed job as a successful reply, and triggers a
+coded error (a failed job has no transcript: `not_ready`). Last, it submits a third job and
+cancels it at once; when the server offers them, it deletes that job and calls
+`configure_engines` with the default engine in use at that moment, which changes nothing. A
+third job that an earlier run left is reported and left alone. It prints a Markdown record and
+exits non-zero if any check fails; a call that gets no answer in `CALL_TIMEOUT_S` fails too.
 
     # stdio: the client starts the server, which reads the backend URL and keys from the
     # environment (MX_TRANSCRIPTION_MCP_BACKEND_URL, MX_TRANSCRIPTION_MCP_BACKEND_API_KEY and,
@@ -76,6 +78,9 @@ SEGMENTS_PER_PIECE = 2  # the live run's media makes 4 segments: two pieces at l
 CHARS_PER_PIECE = 200  # the server's minimum, so a short transcript still takes a few pieces
 MAX_PIECES = 1000  # a server that never ends a transcript can't keep the client reading
 MAX_WAIT_S = 30.0
+# Each call's longest answer: a 30 s wait, or the upload of a short file over stdio, with room.
+# A server that takes a call and never answers then ends the run with a FAIL line.
+CALL_TIMEOUT_S = 120.0
 
 
 class ToolFailed(Exception):
@@ -220,19 +225,23 @@ async def wait(mcp: ContractClient, ref: str, limit_s: float) -> dict[str, Any]:
     return await poll(mcp, "get_work_status", RUNNING, limit_s, ref=ref)
 
 
-async def submit_local(mcp: ContractClient, paths: list[Path], **settings: Any) -> list[str]:
-    refs = []
+async def submit_local(
+    mcp: ContractClient, paths: list[Path], **settings: Any
+) -> list[dict[str, Any]]:
+    """Each file's job: its `ref`, and whether it was `reused` or `replayed`."""
+    jobs = []
     for path in paths:
         job = await mcp.call("transcribe_media", path=str(path), **settings)
         mcp.record.out(f"- transcribe_media({path.name}): {job['ref']}, {job['status']}, "
                        f"reused {job['reused']}, replayed {job['replayed']}")  # fmt: skip
-        refs.append(job["ref"])
-    return refs
+        jobs.append(job)
+    return jobs
 
 
 async def submit_remote(
     mcp: ContractClient, paths: list[Path], limit_s: float, **settings: Any
-) -> list[str]:
+) -> list[dict[str, Any]]:
+    """Each file's upload result: its `ref`, and whether it was `reused` or `replayed`."""
     names = [path.name for path in paths]
     link = await mcp.call("transcribe_media", file_names=names, **settings)
     mcp.record.out(f"- transcribe_media(file_names): upload {link['upload_id']}, "
@@ -250,7 +259,12 @@ async def submit_remote(
         raise TimeoutError(f"check_upload is still {status['status']} after {limit_s:g} s")
     for name in names:
         mcp.record.check(results[name]["status"] == "done", f"{name} became a job")
-    return [results[name]["ref"] for name in names]
+    return [results[name] for name in names]
+
+
+def earlier(job: dict[str, Any]) -> bool:
+    """Whether a submission returned a job that already existed rather than making one."""
+    return bool(job.get("reused") or job.get("replayed"))
 
 
 async def pieces(mcp: ContractClient, ref: str, **first: Any) -> AsyncIterator[dict[str, Any]]:
@@ -328,11 +342,36 @@ async def cancel_delete_configure(
     # run cancelled and didn't delete.
     settings: dict[str, Any] = {"formats": ["json"], "resubmit": True}
     if args.transport == "http":
-        (ref,) = await submit_remote(mcp, [args.media], args.wait_limit_s, **settings)
+        (job,) = await submit_remote(mcp, [args.media], args.wait_limit_s, **settings)
     else:
-        (ref,) = await submit_local(mcp, [args.media], **settings)
+        (job,) = await submit_local(mcp, [args.media], **settings)
+    ref = job["ref"]
+    if earlier(job):
+        # An earlier run's job, left complete or running when that run was cut short. It may
+        # not be this client's to stop or delete, and cancelling it checks nothing of this run.
+        record.check(False, f"the cancel step got {ref}, a job an earlier run left; it isn't "
+                     "cancelled or deleted here: delete it, then run again")  # fmt: skip
+    else:
+        await cancel_and_delete(mcp, ref, args, offered)
+    if "configure_engines" in offered:
+        # Read now, not at the start of the run: an engine changed since then stays changed.
+        default = (await mcp.call("describe_backend"))["default_engine"]
+        changed = await mcp.call("configure_engines", default_engine=default)  # already so
+        before, after = changed["before"], changed["after"]
+        record.check(before["default_engine"] == after["default_engine"] == default
+                     and before["enabled_engines"] == after["enabled_engines"],
+                     f"configure_engines: the default engine stays {default}, and the enabled "
+                     f"engines stay {', '.join(after['enabled_engines'])}")  # fmt: skip
+
+
+async def cancel_and_delete(
+    mcp: ContractClient, ref: str, args: argparse.Namespace, offered: tuple[str, ...]
+) -> None:
+    """Cancel the job this run just made, then delete it when the server offers that."""
+    record = mcp.record
     try:
-        stopped = await mcp.call("cancel_transcription", ref=ref, wait_s=MAX_WAIT_S)
+        wait_s = min(MAX_WAIT_S, args.wait_limit_s)
+        stopped = await mcp.call("cancel_transcription", ref=ref, wait_s=wait_s)
         late = " (it finished before the cancellation reached it)"
         record.check(stopped["status"] in ("cancelled", "complete"),
                      f"cancel_transcription({ref}): {stopped['status']}"
@@ -341,21 +380,12 @@ async def cancel_delete_configure(
         if error.code != "conflict":
             raise
         record.check(True, f"cancel_transcription({ref}): error.code conflict, it had finished")
-
     if "delete_transcription" in offered:
         deleted = await mcp.call("delete_transcription", ref=ref, confirm_ref=ref)
         record.check(deleted["deleted"] == ref, f"delete_transcription({ref}): deleted")
         gone = await mcp.call("get_work_status", ref=ref)  # a success: the gone branch
         record.check(gone["status"] == "not_found",
                      f"get_work_status of the deleted job: status {gone['status']}")  # fmt: skip
-    if "configure_engines" in offered:
-        default = info["default_engine"]
-        changed = await mcp.call("configure_engines", default_engine=default)  # already so
-        before, after = changed["before"], changed["after"]
-        record.check(before["default_engine"] == after["default_engine"] == default
-                     and before["enabled_engines"] == after["enabled_engines"],
-                     f"configure_engines: the default engine stays {default}, and the enabled "
-                     f"engines stay {', '.join(after['enabled_engines'])}")  # fmt: skip
 
 
 async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
@@ -373,10 +403,13 @@ async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
                  f"describe_backend: backend {info['version']}, default engine "
                  f"{info['default_engine']}, transport {info['server']['transport']}")  # fmt: skip
     files = [args.media, args.broken_media]
+    # `resubmit` replaces a job an earlier run left failed or cancelled, so this run's record
+    # shows this run's outcome; a complete job is still reused.
     if http:
-        ref, broken_ref = await submit_remote(mcp, files, args.wait_limit_s)
+        jobs = await submit_remote(mcp, files, args.wait_limit_s, resubmit=True)
     else:
-        ref, broken_ref = await submit_local(mcp, files)
+        jobs = await submit_local(mcp, files, resubmit=True)
+    ref, broken_ref = (job["ref"] for job in jobs)
     done = await wait(mcp, ref, args.wait_limit_s)
     record.check(done["status"] == "complete", f"{ref} is {done['status']}")
     listed = await mcp.call("list_transcriptions", limit=5)
@@ -434,9 +467,10 @@ async def run(args: argparse.Namespace) -> int:
                    "output": output}  # fmt: skip
         record = Record(redactor(secrets, folders))
         if args.transport == "http":
-            client: Client[Any] = Client(args.url, auth=os.environ.get("MXT_MCP_TOKEN") or None)
+            token = os.environ.get("MXT_MCP_TOKEN") or None
+            client: Client[Any] = Client(args.url, auth=token, timeout=CALL_TIMEOUT_S)
         else:
-            client = Client(stdio_transport(args, output))
+            client = Client(stdio_transport(args, output), timeout=CALL_TIMEOUT_S)
         record.out(f"# Contract client: {args.transport}, {args.mode} mode")
         try:
             async with client:

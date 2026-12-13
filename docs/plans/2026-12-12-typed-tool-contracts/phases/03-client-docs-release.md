@@ -6,7 +6,7 @@ branch: feat/1-typed-tool-contracts
 base: b4809e2fc193acde315ee2fdef407608181736fe
 delivers: [R12, R13, R15]
 design_review: { status: passed, rounds: 1, last: 2026-12-12 }
-impl_review: { status: passed, rounds: 1, last: 2026-12-13 }
+impl_review: { status: passed, rounds: 2, last: 2026-12-13 }
 approved: 2026-12-12
 ---
 

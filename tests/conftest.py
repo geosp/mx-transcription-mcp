@@ -77,6 +77,16 @@ def clean_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith(("MCP_", "MX_TRANSCRIPTION"))}
 
 
+def all_tools_env(admin_key: str) -> dict[str, str]:
+    """The environment that turns on the admin and delete tools of a server subprocess, as
+    `test_http.all_tools` does for one in process."""
+    return {
+        "MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS": "true",
+        "MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS": "true",
+        "MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY": admin_key,
+    }
+
+
 def server_env(
     backend_url: str,
     api_key: str | None = None,

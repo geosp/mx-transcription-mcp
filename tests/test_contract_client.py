@@ -16,21 +16,25 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import jsonschema
 import pytest
+from fastmcp import FastMCP
 
 from .broken_tool_server import RUNS, WRONG_BRANCH, WRONG_BRANCH_TOOL, BrokenToolService
 from .conftest import (
     Discovery,
     LiveServer,
+    all_tools_env,
     asgi_service_for,
     clean_env,
     free_port,
     mcp_client_for,
+    server_env,
 )
 from .fake_backend.app import PREFIX, FakeBackend, fake_audio, fake_video
 from .test_http import all_tools, serve_http
@@ -63,14 +67,9 @@ def media(roots: Path) -> Path:
 
 
 def client_env(fake: FakeBackend, live_fake: LiveServer, admin_key: str) -> dict[str, str]:
-    """The environment of a client run: the backend and every optional tool turned on."""
-    return clean_env() | {
-        "MX_TRANSCRIPTION_MCP_BACKEND_URL": live_fake.url,
-        "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY": fake.api_key,
-        "MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY": admin_key,
-        "MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS": "true",
-        "MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS": "true",
-    }
+    """The environment of a client run: the backend and every optional tool turned on. (The
+    client sets the discovery mode of a server it starts itself.)"""
+    return server_env(live_fake.url, fake.api_key) | all_tools_env(admin_key)
 
 
 def run_client(
@@ -149,13 +148,33 @@ def test_the_client_runs_its_lifecycle(
 def test_a_four_segment_transcript_still_reads_by_cursor(
     fake: FakeBackend, live_fake: LiveServer, admin_key: str, media: Path
 ) -> None:
-    """The live run's media makes 4 segments and about 190 characters of text (I51)."""
+    """The live run's media makes 4 segments (I51). The fake's text is short enough for one
+    text piece, which the check allows; the live text, about 300 characters, takes two."""
     fake.auto_run_s = 0.3
     fake.segment_count = 4
     fake.failing_files = {"broken.mp4": ("media_invalid", "moov atom not found")}
     record = passed(run_client("stdio", "eager", media, client_env(fake, live_fake, admin_key)))
     assert "segments: all 4, in order, read in 2 pieces of at most 2" in record
     assert "summary.character_count says, read in 1 piece of at most 200" in record
+
+
+def test_a_rerun_replaces_a_job_an_earlier_run_left_failed(
+    fake: FakeBackend, live_fake: LiveServer, admin_key: str, media: Path
+) -> None:
+    """A failure from an earlier run is submitted again, not reported again, so a re-run of the
+    live record can pass (I80). A complete job is still reused."""
+    fake.auto_run_s = 0.3
+    env = client_env(fake, live_fake, admin_key)
+    broken = {"broken.mp4": ("media_invalid", "moov atom not found")}
+    fake.failing_files = broken | {MEDIA: ("engine_timeout", "the engine timed out")}
+    first = run_client("stdio", "eager", media, env)
+    assert first.returncode == 1 and " is failed" in first.stdout, first.stdout
+    fake.failing_files = broken
+    passed(run_client("stdio", "eager", media, env))
+    talks = sorted(job["status"] for job in fake.jobs.values() if job["filename"] == MEDIA)
+    assert talks == ["complete", "failed"]  # the third job of the second run is deleted
+    third = passed(run_client("stdio", "eager", media, env))
+    assert f"transcribe_media({MEDIA}): transcription:" in third and "reused True" in third
 
 
 def test_a_failure_outside_a_tool_still_ends_in_a_result(media: Path) -> None:
@@ -288,6 +307,113 @@ async def test_a_cursor_that_never_ends_is_cut_off(monkeypatch: pytest.MonkeyPat
 
     with pytest.raises(RuntimeError, match="more than 3 pieces"):
         await module.read_segments(Endless(), "transcription:x")
+
+
+REF = "transcription:third"
+
+
+class Scripted:
+    """A `ContractClient` stand-in for `cancel_delete_configure`: each tool's reply, by name,
+    and the calls made."""
+
+    def __init__(self, module: Any, **changes: dict[str, Any]) -> None:
+        self.record = module.Record(str)
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        defaults: dict[str, dict[str, Any]] = {
+            "transcribe_media": {"ref": REF, "status": "queued", "reused": False,
+                                 "replayed": False},
+            "cancel_transcription": {"status": "cancelled"},
+            "delete_transcription": {"deleted": REF},
+            "get_work_status": {"status": "not_found"},
+            "describe_backend": {"default_engine": "now"},
+            "configure_engines": {
+                "before": {"default_engine": "now", "enabled_engines": ["now"]},
+                "after": {"default_engine": "now", "enabled_engines": ["now"]},
+            },
+        }  # fmt: skip
+        self.replies = defaults | changes
+
+    async def discover(self, names: tuple[str, ...]) -> None:
+        return None
+
+    async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
+        self.calls.append((tool, arguments))
+        return self.replies[tool]
+
+    def called(self, tool: str) -> list[dict[str, Any]]:
+        return [arguments for name, arguments in self.calls if name == tool]
+
+
+async def cancel_step(module: Any, mcp: Scripted, wait_limit_s: float = 900.0) -> None:
+    """The client's cancel, delete and configure step over stdio. `describe_backend` said
+    `then` was the default engine when the run started."""
+    args = SimpleNamespace(transport="stdio", media=Path("talk.mp3"), wait_limit_s=wait_limit_s)
+    info = {"server": {"delete_tool": True, "admin_tool": True}, "default_engine": "then"}
+    await module.cancel_delete_configure(mcp, args, info)
+
+
+async def test_the_engine_setting_is_read_again_just_before_it_is_sent() -> None:
+    """A default engine changed during the run isn't put back by `configure_engines` (I90)."""
+    module: Any = load_client()
+    mcp = Scripted(module)
+    await cancel_step(module, mcp)
+    assert mcp.called("configure_engines") == [{"default_engine": "now"}]
+    assert mcp.record.failures == []
+
+
+async def test_a_job_an_earlier_run_left_is_reported_and_left_alone() -> None:
+    """The cancel step's submission found an earlier run's job: the record fails, naming it,
+    and the client neither cancels nor deletes a job it didn't make (I81)."""
+    module: Any = load_client()
+    left = {"ref": REF, "status": "complete", "reused": True, "replayed": False}
+    mcp = Scripted(module, transcribe_media=left)
+    await cancel_step(module, mcp)
+    assert not mcp.called("cancel_transcription") and not mcp.called("delete_transcription")
+    assert len(mcp.record.failures) == 1 and REF in mcp.record.failures[0], mcp.record.failures
+    assert "earlier run" in mcp.record.failures[0]
+    assert mcp.called("configure_engines")  # the engine check still runs
+
+
+async def test_the_cancel_waits_no_longer_than_the_wait_limit() -> None:
+    """`--wait-limit-s` bounds the cancel's wait like every other wait (I96)."""
+    module: Any = load_client()
+    mcp = Scripted(module)
+    await cancel_step(module, mcp, wait_limit_s=5.0)
+    assert [call["wait_s"] for call in mcp.called("cancel_transcription")] == [5.0]
+
+
+async def test_a_call_that_never_answers_ends_in_a_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A server that takes a call and never answers can't hang the run: the call times out,
+    and the record still ends in a FAIL line and the Result line (I91)."""
+    module: Any = load_client()
+    monkeypatch.setattr(module, "CALL_TIMEOUT_S", 0.3)
+    silent = FastMCP("silent")
+
+    def tool(name: str) -> None:
+        async def answer() -> dict[str, Any]:
+            if name == "describe_backend":
+                await asyncio.sleep(3)  # far longer than the client's timeout
+            return {}
+
+        silent.tool(name=name)(answer)
+
+    for name in module.HTTP_TOOLS:
+        tool(name)
+    files = [tmp_path / "a.mp3", tmp_path / "b.mp4"]
+    for file in files:
+        file.write_bytes(b"x")
+    with LiveServer(silent.http_app()) as server:
+        args = module.parse(["--transport", "http", "--mode", "eager", "--url",
+                             f"{server.url}/mcp", "--media", str(files[0]),
+                             "--broken-media", str(files[1])])  # fmt: skip
+        started = time.monotonic()
+        assert await module.run(args) == 1
+        took = time.monotonic() - started
+    record = capsys.readouterr().out
+    assert took < 2.5, took
+    assert "- FAIL: " in record and record.rstrip().endswith("; 1 failed check(s)."), record
 
 
 async def test_text_shorter_than_the_summary_says_fails() -> None:
