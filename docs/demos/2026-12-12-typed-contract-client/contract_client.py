@@ -15,17 +15,20 @@ tools programmatically") and this server's contract (`docs/tool-contracts.md`):
 
 It submits a file and a broken one, waits for both, lists jobs, and reads every piece of the
 transcript in both modes by cursor. Then it gets an SRT artifact, reads the failed job as a
-successful reply, and triggers a coded error (a failed job has no transcript: `not_ready`). It
-prints a Markdown record and exits non-zero if any check fails.
+successful reply, and triggers a coded error (a failed job has no transcript: `not_ready`).
+Last, it submits a third job and cancels it at once; when the server offers them, it deletes
+that job and calls `configure_engines` with the default engine already in use, which changes
+nothing. It prints a Markdown record and exits non-zero if any check fails.
 
-    # stdio: the client starts the server, which reads the backend URL and key from the
-    # environment (MX_TRANSCRIPTION_MCP_BACKEND_URL, MX_TRANSCRIPTION_MCP_BACKEND_API_KEY)
+    # stdio: the client starts the server, which reads the backend URL and keys from the
+    # environment (MX_TRANSCRIPTION_MCP_BACKEND_URL, MX_TRANSCRIPTION_MCP_BACKEND_API_KEY and,
+    # with MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS, MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY)
     uv run python docs/demos/2026-12-12-typed-contract-client/contract_client.py \\
         --transport stdio --mode dynamic --media talk.mp3 --broken-media broken.mp4
 
     # Streamable HTTP: a running server; the bearer token comes from MXT_MCP_TOKEN
     uv run python docs/demos/2026-12-12-typed-contract-client/contract_client.py \\
-        --transport http --url http://127.0.0.1:8090/mcp --mode eager \\
+        --transport http --url http://127.0.0.1:8331/mcp --mode eager \\
         --media talk.mp3 --broken-media broken.mp4
 
 Secrets come only from the environment. The record replaces them, link tokens, and the media
@@ -43,9 +46,10 @@ import re
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import jsonschema
@@ -56,17 +60,22 @@ ROOT = Path(__file__).resolve().parents[3]
 DISCOVERY_TOOLS = frozenset({"search_tools", "call_tool", "get_instructions"})
 TOOLS = (
     "describe_backend", "transcribe_media", "get_work_status", "list_transcriptions",
-    "get_transcript", "get_artifact",
+    "get_transcript", "get_artifact", "cancel_transcription",
 )  # fmt: skip
 HTTP_TOOLS = (*TOOLS, "check_upload")
+# The tools an operator turns on, each with the `describe_backend` flag that says it is on.
+OPTIONAL_TOOLS = {"delete_transcription": "delete_tool", "configure_engines": "admin_tool"}
 SECRET_VARIABLES = (
     "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY", "MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY",
     "MXT_MCP_TOKEN",
 )  # fmt: skip
+LINK_TOKEN = re.compile(r"/(uploads|files)/[A-Za-z0-9_-]{20,}")
 RUNNING = ("queued", "running")
 UPLOADING = ("waiting", "receiving", "partial")
-SEGMENTS_PER_PIECE = 5
+SEGMENTS_PER_PIECE = 2  # the live run's media makes 4 segments: two pieces at least
 CHARS_PER_PIECE = 200  # the server's minimum, so a short transcript still takes a few pieces
+MAX_PIECES = 1000  # a server that never ends a transcript can't keep the client reading
+MAX_WAIT_S = 30.0
 
 
 class ToolFailed(Exception):
@@ -98,23 +107,36 @@ class Record:
 
 
 def redactor(secrets: list[str], folders: dict[str, Path]) -> Callable[[str], str]:
-    """Replace secrets, link tokens, the given folders and the home folder with placeholders."""
-    names = [(str(folder.resolve()), f"<{label}>") for label, folder in folders.items()]
+    """Replace secrets, link tokens, the given folders and the home folder with placeholders.
+
+    Each folder is matched as given and as resolved, longest path first, so a folder inside
+    another keeps its own label. A folder or home of `/` is left alone.
+    """
+    labels: dict[str, str] = {}
+    for label, folder in folders.items():
+        for form in (str(folder), str(folder.resolve())):
+            if form != "/":
+                labels.setdefault(form, f"<{label}>")
+    ordered = sorted(labels.items(), key=lambda item: len(item[0]), reverse=True)
     home = str(Path.home())
 
     def redact(text: str) -> str:
-        text = re.sub(r"/(uploads|files)/[A-Za-z0-9_-]{20,}", r"/\1/<token>", text)
+        text = LINK_TOKEN.sub(r"/\1/<token>", text)
         for secret in secrets:
             text = text.replace(secret, "<secret>")
-        for folder, label in names:
+        for folder, label in ordered:
             text = text.replace(folder, label)
-        return text.replace(home, "~")
+        return text if home == "/" else text.replace(home, "~")
 
     return redact
 
 
 def shown(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def counted(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
 class ContractClient:
@@ -146,6 +168,9 @@ class ContractClient:
             if not isinstance(schema, dict):
                 raise LookupError(f"{name} advertises no outputSchema")
             self.schemas[name] = schema
+            where = "first hit of search_tools" if self.dynamic else "tools/list"
+            self.record.out(f"- {name}: {where}; outputSchema with "
+                            f"{len(schema.get('properties', {}))} properties")  # fmt: skip
 
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
         """A validated success's `structuredContent`; raises `ToolFailed` on an error result."""
@@ -177,73 +202,101 @@ def error_of(structured: dict[str, Any] | None) -> str | None:
     return code if isinstance(code, str) else None
 
 
-async def wait(mcp: ContractClient, ref: str, limit_s: float) -> dict[str, Any]:
-    """`get_work_status` with `wait_s` until the job leaves queued and running."""
+async def poll(
+    mcp: ContractClient, tool: str, busy: tuple[str, ...], limit_s: float, **arguments: Any
+) -> dict[str, Any]:
+    """Call `tool` with `wait_s` until its `status` leaves `busy` or `limit_s` has passed. No
+    wait asks for more time than is left, so the limit holds to within one reply."""
     deadline = time.monotonic() + limit_s
-    status = await mcp.call("get_work_status", ref=ref, wait_s=30)
-    while status["status"] in RUNNING and time.monotonic() < deadline:
-        status = await mcp.call("get_work_status", ref=ref, wait_s=30)
-    return status
+    while True:
+        wait_s = round(max(0.0, min(MAX_WAIT_S, deadline - time.monotonic())), 1)
+        reply = await mcp.call(tool, wait_s=wait_s, **arguments)
+        if reply["status"] not in busy or wait_s == 0:
+            return reply
 
 
-async def submit_local(mcp: ContractClient, media: Path, broken: Path) -> tuple[str, str]:
+async def wait(mcp: ContractClient, ref: str, limit_s: float) -> dict[str, Any]:
+    """`get_work_status` until the job leaves queued and running, or `limit_s` has passed."""
+    return await poll(mcp, "get_work_status", RUNNING, limit_s, ref=ref)
+
+
+async def submit_local(mcp: ContractClient, paths: list[Path], **settings: Any) -> list[str]:
     refs = []
-    for path in (media, broken):
-        job = await mcp.call("transcribe_media", path=str(path))
+    for path in paths:
+        job = await mcp.call("transcribe_media", path=str(path), **settings)
         mcp.record.out(f"- transcribe_media({path.name}): {job['ref']}, {job['status']}, "
                        f"reused {job['reused']}, replayed {job['replayed']}")  # fmt: skip
         refs.append(job["ref"])
-    return refs[0], refs[1]
+    return refs
 
 
-async def submit_remote(mcp: ContractClient, media: Path, broken: Path) -> tuple[str, str]:
-    link = await mcp.call("transcribe_media", file_names=[media.name, broken.name])
+async def submit_remote(
+    mcp: ContractClient, paths: list[Path], limit_s: float, **settings: Any
+) -> list[str]:
+    names = [path.name for path in paths]
+    link = await mcp.call("transcribe_media", file_names=names, **settings)
     mcp.record.out(f"- transcribe_media(file_names): upload {link['upload_id']}, "
                    f"{link['upload_url']}, expires in {link['expires_in_s']} s")  # fmt: skip
     async with httpx.AsyncClient(timeout=300) as http:
-        for path in (media, broken):
-            put = await http.put(f"{link['upload_url']}/{path.name}", content=path.read_bytes())
+        for path in paths:
+            # The name is one path segment: escape it, so `#` or `?` in it can't end the path.
+            url = f"{link['upload_url']}/{quote(path.name, safe='')}"
+            put = await http.put(url, content=path.read_bytes())
             mcp.record.check(put.status_code == 200, f"PUT {path.name}: {put.status_code}")
-    status = await mcp.call("check_upload", upload_id=link["upload_id"], wait_s=30)
-    while status["status"] in UPLOADING:
-        status = await mcp.call("check_upload", upload_id=link["upload_id"], wait_s=30)
+    status = await poll(mcp, "check_upload", UPLOADING, limit_s, upload_id=link["upload_id"])
     results = status["results"]
     mcp.record.out(f"- check_upload: {status['status']}, {shown(results)}")
-    for path in (media, broken):
-        mcp.record.check(results[path.name]["status"] == "done", f"{path.name} became a job")
-    return results[media.name]["ref"], results[broken.name]["ref"]
+    if status["status"] in UPLOADING:
+        raise TimeoutError(f"check_upload is still {status['status']} after {limit_s:g} s")
+    for name in names:
+        mcp.record.check(results[name]["status"] == "done", f"{name} became a job")
+    return [results[name]["ref"] for name in names]
+
+
+async def pieces(mcp: ContractClient, ref: str, **first: Any) -> AsyncIterator[dict[str, Any]]:
+    """Every piece of a transcript: the first asked with `first`, the rest by cursor."""
+    piece = await mcp.call("get_transcript", ref=ref, **first)
+    for _ in range(MAX_PIECES):
+        yield piece
+        if not piece.get("next_cursor"):
+            return
+        piece = await mcp.call("get_transcript", ref=ref, cursor=piece["next_cursor"])
+    raise RuntimeError(f"get_transcript gave more than {MAX_PIECES} pieces")
 
 
 async def read_segments(mcp: ContractClient, ref: str) -> None:
-    piece = await mcp.call("get_transcript", ref=ref, mode="segments", limit=SEGMENTS_PER_PIECE)
-    total, indexes, pieces = piece["total_segments"], [], 0
-    while True:
-        pieces += 1
+    total, indexes, sizes = 0, [], []
+    async for piece in pieces(mcp, ref, mode="segments", limit=SEGMENTS_PER_PIECE):
+        total = piece["total_segments"]
         indexes += [segment["index"] for segment in piece["segments"]]
-        if not piece.get("next_cursor"):
-            break
-        piece = await mcp.call("get_transcript", ref=ref, cursor=piece["next_cursor"])
-    mcp.record.check(indexes == list(range(total)) and pieces > 1,
-                     f"segments: {pieces} pieces of at most {SEGMENTS_PER_PIECE} hold all "
-                     f"{total} segments in order")  # fmt: skip
+        sizes.append(len(piece["segments"]))
+    whole = indexes == list(range(total)) and max(sizes) <= SEGMENTS_PER_PIECE
+    short = "" if total > SEGMENTS_PER_PIECE else (
+        f" (the media must make more than {SEGMENTS_PER_PIECE} segments to need a cursor)"
+    )  # fmt: skip
+    mcp.record.check(whole and len(sizes) > 1,
+                     f"segments: all {total}, in order, read in {counted(len(sizes), 'piece')} "
+                     f"of at most {SEGMENTS_PER_PIECE}{short}")  # fmt: skip
 
 
 async def read_text(mcp: ContractClient, ref: str) -> None:
-    piece = await mcp.call("get_transcript", ref=ref, mode="text", max_chars=CHARS_PER_PIECE)
-    joined, end, pieces, bounded = "", 0, 0, True
-    while True:
-        pieces += 1
+    joined, end, count, n, follows = "", 0, None, 0, True
+    async for piece in pieces(mcp, ref, mode="text", max_chars=CHARS_PER_PIECE):
+        n += 1
+        count = piece["summary"].get("character_count")
         joined += piece["text"]
-        bounded &= piece["chars"] <= CHARS_PER_PIECE and piece["chars"] == len(piece["text"])
+        follows &= piece["chars"] <= CHARS_PER_PIECE and piece["chars"] == len(piece["text"])
         if piece["char_start"] is not None:
-            bounded &= piece["char_start"] == end
+            follows &= piece["char_start"] == end
             end = piece["char_end"]
-        if not piece.get("next_cursor"):
-            break
-        piece = await mcp.call("get_transcript", ref=ref, cursor=piece["next_cursor"])
-    mcp.record.check(bounded and pieces > 1 and len(joined) == end,
-                     f"text: {pieces} pieces of at most {CHARS_PER_PIECE} characters follow on "
-                     f"from each other and hold all {end} characters")  # fmt: skip
+    # All of it: the pieces reach the last one's end, which is the summary's count when the
+    # backend gave one, and a text longer than one piece took a cursor.
+    whole = len(joined) == end and count in (None, len(joined))
+    cursor = n > 1 or len(joined) <= CHARS_PER_PIECE
+    told = ", as summary.character_count says" if count is not None else ""
+    mcp.record.check(follows and whole and cursor,
+                     f"text: all {len(joined)} characters{told}, read in {counted(n, 'piece')} "
+                     f"of at most {CHARS_PER_PIECE} with no gap or overlap")  # fmt: skip
 
 
 async def artifact(mcp: ContractClient, ref: str, http: bool) -> None:
@@ -261,6 +314,50 @@ async def artifact(mcp: ContractClient, ref: str, http: bool) -> None:
                      f"srt {where}: its size and SHA-256 match the reply")  # fmt: skip
 
 
+async def cancel_delete_configure(
+    mcp: ContractClient, args: argparse.Namespace, info: dict[str, Any]
+) -> None:
+    """A third job, cancelled at once. Then, when the server offers them, that job deleted and
+    an engine setting that changes nothing."""
+    record = mcp.record
+    offered = tuple(tool for tool, flag in OPTIONAL_TOOLS.items() if info["server"][flag])
+    for tool in OPTIONAL_TOOLS.keys() - set(offered):
+        record.out(f"- {tool}: not offered (`server.{OPTIONAL_TOOLS[tool]}` is false); skipped")
+    await mcp.discover(offered)
+    # Settings unlike the first job's make a new job; `resubmit` replaces one that an earlier
+    # run cancelled and didn't delete.
+    settings: dict[str, Any] = {"formats": ["json"], "resubmit": True}
+    if args.transport == "http":
+        (ref,) = await submit_remote(mcp, [args.media], args.wait_limit_s, **settings)
+    else:
+        (ref,) = await submit_local(mcp, [args.media], **settings)
+    try:
+        stopped = await mcp.call("cancel_transcription", ref=ref, wait_s=MAX_WAIT_S)
+        late = " (it finished before the cancellation reached it)"
+        record.check(stopped["status"] in ("cancelled", "complete"),
+                     f"cancel_transcription({ref}): {stopped['status']}"
+                     f"{late if stopped['status'] == 'complete' else ''}")  # fmt: skip
+    except ToolFailed as error:
+        if error.code != "conflict":
+            raise
+        record.check(True, f"cancel_transcription({ref}): error.code conflict, it had finished")
+
+    if "delete_transcription" in offered:
+        deleted = await mcp.call("delete_transcription", ref=ref, confirm_ref=ref)
+        record.check(deleted["deleted"] == ref, f"delete_transcription({ref}): deleted")
+        gone = await mcp.call("get_work_status", ref=ref)  # a success: the gone branch
+        record.check(gone["status"] == "not_found",
+                     f"get_work_status of the deleted job: status {gone['status']}")  # fmt: skip
+    if "configure_engines" in offered:
+        default = info["default_engine"]
+        changed = await mcp.call("configure_engines", default_engine=default)  # already so
+        before, after = changed["before"], changed["after"]
+        record.check(before["default_engine"] == after["default_engine"] == default
+                     and before["enabled_engines"] == after["enabled_engines"],
+                     f"configure_engines: the default engine stays {default}, and the enabled "
+                     f"engines stay {', '.join(after['enabled_engines'])}")  # fmt: skip
+
+
 async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
     http = args.transport == "http"
     record = mcp.record
@@ -269,18 +366,17 @@ async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
     mode = "dynamic" if mcp.dynamic else "eager"
     how = "through call_tool" if mcp.dynamic else "directly"
     record.check(mode == args.mode, f"the server is in {mode} mode; tools are called {how}")
-    for name, schema in mcp.schemas.items():
-        where = "first hit of search_tools" if mcp.dynamic else "tools/list"
-        record.out(f"- {name}: {where}; outputSchema with {len(schema.get('properties', {}))} "
-                   "properties")  # fmt: skip
 
     record.out("\n## Submit and wait\n")
     info = await mcp.call("describe_backend")
     record.check(info["server"]["transport"] == args.transport,
                  f"describe_backend: backend {info['version']}, default engine "
                  f"{info['default_engine']}, transport {info['server']['transport']}")  # fmt: skip
-    submit = submit_remote if http else submit_local
-    ref, broken_ref = await submit(mcp, args.media, args.broken_media)
+    files = [args.media, args.broken_media]
+    if http:
+        ref, broken_ref = await submit_remote(mcp, files, args.wait_limit_s)
+    else:
+        ref, broken_ref = await submit_local(mcp, files)
     done = await wait(mcp, ref, args.wait_limit_s)
     record.check(done["status"] == "complete", f"{ref} is {done['status']}")
     listed = await mcp.call("list_transcriptions", limit=5)
@@ -311,6 +407,9 @@ async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
                      f"get_transcript({broken_ref}): isError true, error.code {error.code}, "
                      f"details keys {sorted(error.details)}")  # fmt: skip
 
+    record.out("\n## Cancel, delete and configure\n")
+    await cancel_delete_configure(mcp, args, info)
+
 
 def stdio_transport(args: argparse.Namespace, output: Path) -> StdioTransport:
     """This server as a stdio subprocess, the way a local client starts it."""
@@ -331,7 +430,9 @@ async def run(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp)
         secrets = [v for v in (os.environ.get(n, "") for n in SECRET_VARIABLES) if v]
-        record = Record(redactor(secrets, {"media": args.media.parent, "output": output}))
+        folders = {"media": args.media.parent, "broken-media": args.broken_media.parent,
+                   "output": output}  # fmt: skip
+        record = Record(redactor(secrets, folders))
         if args.transport == "http":
             client: Client[Any] = Client(args.url, auth=os.environ.get("MXT_MCP_TOKEN") or None)
         else:
@@ -346,7 +447,7 @@ async def run(args: argparse.Namespace) -> int:
         except ToolFailed as error:
             record.check(False, f"{error.tool}: unexpected error result, code {error.code}, "
                          f"details {shown(error.details)}")  # fmt: skip
-        except (LookupError, jsonschema.ValidationError) as error:
+        except Exception as error:  # anything else still ends in a FAIL line and the Result
             record.check(False, f"{type(error).__name__}: {error}")
         validated = sum(record.validated.values())
         record.out("\n## Result\n")
@@ -361,11 +462,12 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--mode", choices=("eager", "dynamic"), required=True,
                         help="stdio: the mode the started server uses; http: the mode the "
                         "server at --url must be in")  # fmt: skip
-    parser.add_argument("--url", help="http: the MCP endpoint, e.g. http://127.0.0.1:8090/mcp")
+    parser.add_argument("--url", help="http: the MCP endpoint, e.g. http://127.0.0.1:8331/mcp")
     parser.add_argument("--media", type=Path, required=True, help="a short audio or video file")
     parser.add_argument("--broken-media", type=Path, required=True,
                         help="a file that starts like media but can't be decoded")  # fmt: skip
-    parser.add_argument("--wait-limit-s", type=float, default=900.0)
+    parser.add_argument("--wait-limit-s", type=float, default=900.0,
+                        help="how long to wait for each job or upload")  # fmt: skip
     args = parser.parse_args(argv)
     if args.transport == "http" and not args.url:
         parser.error("--transport http needs --url")

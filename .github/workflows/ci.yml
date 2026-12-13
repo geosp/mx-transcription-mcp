@@ -38,7 +38,7 @@ jobs:
         run: uv run ruff check .
       - name: ruff format
         run: uv run ruff format --check .
-      - name: mypy (strict; src, tests, demos)
+      - name: mypy (strict; src, tests, demos, scripts)
         run: uv run mypy
       - name: pytest (eager discovery)
         run: uv run pytest -q

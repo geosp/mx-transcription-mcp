@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 from jsonschema.validators import validator_for
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from mx_transcription_mcp import replies as r
-from mx_transcription_mcp.backend.errors import Category
+from mx_transcription_mcp.backend.errors import Category, classify_response
 from mx_transcription_mcp.results import SERVER_ERROR
 from scripts import gen_contract_docs as gen
 
@@ -49,6 +49,27 @@ def test_the_code_table_lists_every_code() -> None:
     codes = gen.generated_part(gen.PAGE.read_text()).split("### Error codes", 1)[1]
     for code in [*(str(c) for c in Category), SERVER_ERROR]:
         assert f"\n| `{code}` |" in codes, code
+
+
+def test_the_code_table_says_where_an_unknown_backend_code_goes() -> None:
+    fallback = classify_response(409, {"code": "a_code_not_known_yet"}, write=False).category
+    codes = gen.generated_part(gen.PAGE.read_text()).split("### Error codes", 1)[1]
+    assert f"A backend code not listed here becomes `{fallback}`" in codes
+    assert "is the default" in codes  # a tool or a backend code can give a more specific one
+
+
+def test_rows_reach_objects_inside_nullable_lists_and_maps() -> None:
+    """A future `list[Model] | None` or `dict[str, Model] | None` keeps its fields' rows."""
+
+    class Inner(BaseModel):
+        x: int = Field(description="An x")
+
+    class Outer(BaseModel):
+        items: list[Inner] | None = Field(None, description="Items")
+        by_name: dict[str, Inner] | None = Field(None, description="By name")
+
+    paths = [row.path for row in gen.rows(r.output_schema(Outer))]
+    assert paths == ["items", "items[].x", "by_name", "by_name.<name>.x"]
 
 
 def test_check_fails_on_a_stale_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

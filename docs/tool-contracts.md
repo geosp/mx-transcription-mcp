@@ -21,7 +21,8 @@ mcp-service-kit `v0.4.0`, and the page follows that kit's
 - An error from a tool carries a code: its category, or `server_error`. A failure that never
   reached the tool (unknown tool, invalid arguments, a hidden tool) has no code.
 - On `output_validation_failed`, don't retry: the tool already ran.
-- Never parse a text block. The text is for people and models, and it differs between call paths.
+- Never parse a text block. The text is for people and models, and its wording can change in any
+  release.
 - `serverInfo.version` names the release.
 
 A tested client that does all of this is
@@ -30,7 +31,7 @@ A tested client that does all of this is
 
 ## Finding and calling a tool
 
-The server's ten tools are listed in [tools.md](tools.md). `check_upload` exists only over HTTP.
+The server's tools are listed in [tools.md](tools.md). `check_upload` exists only over HTTP.
 `delete_transcription` and `configure_engines` exist only when the operator turns them on, and
 `describe_backend`'s `server.delete_tool` and `server.admin_tool` say whether they are.
 
@@ -64,8 +65,10 @@ server it wasn't built for.
 - **Every success** carries `message`, the reply as a person reads it, which equals the text
   block, and `next_action`, the call to make next. Both are prose for an agent: show them, don't
   parse them.
-- **Key presence.** A required key is always there. An optional key is absent, never `null`,
-  when it doesn't apply. A key typed `X | null` is always there and may be `null`.
+- **Key presence.** A key the [reply reference](#reply-reference) marks required is always
+  there. Any other key is absent, never `null`, when it doesn't apply, and the branch clauses
+  under a table say which keys each branch requires or forbids. Only a key whose type includes
+  `null` can be `null` (`next_offset` on the last page, say).
 - **Branches.** `transcribe_media` and `get_artifact` advertise the shape of their transport:
   a job or a saved file over stdio, a link over HTTP. Three replies change shape per call:
   `get_work_status` by `status` (a gone job carries only `ref`, `status`, `waited_out` and
@@ -105,8 +108,8 @@ envelope. Its `message` is the text block:
 }
 ```
 
-- `code` is one of the 11 categories, or `server_error`. The [error codes](#error-codes) table
-  lists them, with the backend codes each one covers and its next action.
+- `code` is a category or `server_error`. The [error codes](#error-codes) table lists them, with
+  the backend codes each one covers and its default next action.
 - `details.next_action` is always there. `details.backend_code` is there when the backend gave a
   code of its own. It is finer than the category, and new backend versions add values.
 - `server_error` means an unexpected fault in the server. Its text is `<tool> failed (<error
@@ -120,8 +123,8 @@ has `status: failed` (or `cancelled`) and the job's own `error` (`{code, message
 `isError` tells the two apart. The [example replies](#example-replies) show a failed job.
 
 **Failures with no code.** These never reach a tool, so their result has a text block and no
-`structuredContent`. Their text differs between direct and proxied calls, so branch on the
-missing code, not the text:
+`structuredContent`. Unlike a tool's own results, their text differs between direct and proxied
+calls, so branch on the missing code, not the text:
 
 - arguments that break the tool's `inputSchema` (`list_transcriptions(limit=201)`);
 - an unknown tool name, and a tool hidden from the caller (it reads as unknown);
@@ -166,7 +169,8 @@ only with `overwrite: true`.
 **HTTP.** The server never reads a client's path.
 
 1. `transcribe_media(file_names=[...])` returns an `upload_url`, an `upload_id`, one `curl`
-   command per file, and when the link expires (`expires_in_s`, `expires_at`; 900 s by default).
+   command per file, and when the link expires (`expires_in_s`, `expires_at`). The operator sets
+   the lifetime (`MX_TRANSCRIPTION_MCP_UPLOAD_LINK_TTL_S`).
 2. Send each file with `PUT <upload_url>/<file name>`, or `curl -T <file> <upload_url>/`. A link
    takes only the names it was made for, each once.
 3. Call `check_upload(upload_id, wait_s=...)` until `status` is no longer `waiting`,
@@ -174,29 +178,34 @@ only with `overwrite: true`.
    `category`, its `detail` and, when the backend gave one, its `code`.
 
 `get_artifact` over HTTP returns a `download_url` that needs no token and expires
-(`expires_in_s`; 900 s by default). It serves `Range` requests. Compare the bytes with
+(`expires_in_s`; the operator sets the lifetime with `MX_TRANSCRIPTION_MCP_DOWNLOAD_LINK_TTL_S`).
+It serves `Range` requests. Compare the bytes with
 `size_bytes` and `sha256`. Links live in the server's memory: a restart ends the open ones, and a
 new call makes a new link.
 
 ## Cursors and bounds
 
 `get_transcript` returns one bounded piece and, while more is left, `next_cursor`. Pass it as
-`cursor` for the next piece; it is absent on the last one.
+`cursor` for the next piece; it is absent on the last one. Each tool's `inputSchema` gives the
+range and default of its size arguments (`limit`, `max_chars`, `wait_s`); [tools.md](tools.md)
+lists them too.
 
-- Segments mode: `limit` segments per piece, 1 to 200 (50 by default, and at most 50 with
-  `include_words`). `offset` and `returned` say where the piece starts and how many came.
-- Text mode: `max_chars` characters per piece, 200 to 20,000 (6,000 by default). A piece can stop
-  inside a segment. `char_start` and `char_end` place it in the transcript text, so the pieces
-  join to exactly that text. An empty piece (a time range with no speech) has those fields and
-  its times `null`.
+- Segments mode: at most `limit` segments per piece. `max_chars` caps the piece as well, with
+  word timings counted when `include_words` is set, so a piece can hold fewer than `limit`
+  segments before the end. It always holds at least one, even one longer than `max_chars`.
+  `offset` and `returned` say where the piece starts and how many came.
+- Text mode: at most `max_chars` characters per piece. A piece can stop inside a segment.
+  `char_start` and `char_end` place it in the transcript text, so the pieces join to exactly
+  that text. An empty piece (a time range with no speech) has those fields and its times
+  `null`.
 - A cursor keeps the first piece's mode, time range and sizes. It is opaque and belongs to one
   transcription: another transcription's cursor, or an edited one, is refused as `invalid`.
 
-`list_transcriptions` pages newest first: `limit` 1 to 50 (20 by default) from `offset`, with
-`next_offset` `null` on the last page.
+`list_transcriptions` pages newest first: `limit` jobs from `offset`, with `next_offset` `null`
+on the last page.
 
-`wait_s`, on the tools that take it, waits 0 to 60 s for the job to finish. A wait that runs out
-is a success with `waited_out: true`: call again to keep waiting.
+`wait_s`, on the tools that take it, waits up to that many seconds for the job to finish. A
+wait that runs out is a success with `waited_out: true`: call again to keep waiting.
 
 ## Versioning
 
@@ -1127,7 +1136,7 @@ Branches, checked against the advertised schema:
 
 ### Error codes
 
-`error.code` of an error result from a tool body. `details.backend_code` is the backend's own code, when it gave one.
+`error.code` of an error result from a tool body. `details.backend_code` is the backend's own code, when it gave one. A backend code not listed here becomes `conflict`. The `details.next_action` shown is the default: a tool's own refusal can name a more specific step, a backend code in the second table replaces it, and `outcome_unknown` after a write names the call that shows what happened.
 
 | `error.code` | `details.backend_code` values | `details.next_action` |
 | --- | --- | --- |

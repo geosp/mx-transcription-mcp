@@ -1,12 +1,12 @@
 ---
 phase: 3
 title: Contract client, docs and release
-status: in-progress
+status: impl-reviewed
 branch: feat/1-typed-tool-contracts
 base: b4809e2fc193acde315ee2fdef407608181736fe
 delivers: [R12, R13, R15]
 design_review: { status: passed, rounds: 1, last: 2026-12-12 }
-impl_review: { status: none, rounds: 0, last: null }
+impl_review: { status: passed, rounds: 1, last: 2026-12-13 }
 approved: 2026-12-12
 ---
 

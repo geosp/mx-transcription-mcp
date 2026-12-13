@@ -432,3 +432,22 @@ async def test_an_unknown_tool_fails_without_a_code(setting: Setting, transport:
     else:
         assert upload.get("isError") is True and "structuredContent" not in upload
         assert "Unknown tool: 'check_upload'" in upload["content"][0]["text"]
+
+
+@every_transport()
+async def test_invalid_arguments_fail_without_a_code(
+    setting: Setting, transport: Transport
+) -> None:
+    """Arguments that break the `inputSchema` never reach the tool, on every call path
+    (`docs/tool-contracts.md`, "Failures with no code")."""
+    arguments = {"limit": 201}  # the page's example; past LIST_MAX
+    async with setting.both(transport) as (eager, dynamic):
+        results = [
+            await eager.direct("list_transcriptions", arguments),
+            await dynamic.direct("list_transcriptions", arguments),
+            await dynamic.call("list_transcriptions", arguments),
+        ]
+    for result in results:
+        assert result.get("isError") is True, result
+        assert "structuredContent" not in result, result
+        assert result["content"][0]["text"], result
