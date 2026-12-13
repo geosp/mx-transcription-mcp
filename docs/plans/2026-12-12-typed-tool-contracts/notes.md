@@ -304,6 +304,8 @@ Error result of a mapped failure:
     497/497 with `--tool-discovery eager` (79.6 s) and with `dynamic` (77.5 s).
   - An exact-name `search_tools` query for a tool the token can't see returns the visible tools
     ranked by relevance, not an empty list; the scope test asserts the tool isn't among them.
+  - CI run 49066287450 on `6ab3569` (after both review rounds) is green in both discovery modes
+    on Python 3.12 and 3.13, with the secret scan and container build.
 
 ## D8 · Docs generated from the models
 

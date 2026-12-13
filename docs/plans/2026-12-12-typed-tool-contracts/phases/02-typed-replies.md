@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: Typed replies, error codes, contract tests
-status: impl-reviewed
+status: done
 branch: feat/1-typed-tool-contracts
 base: 4932b30f1127c9407fbed93563a928695f663b6c
 delivers: [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10]

@@ -273,7 +273,7 @@ rollback is a revert; after, clients re-pin the last good `v0.2.x` (no untyped r
 | Phase | Title | Delivers | Status | Tasks |
 | --- | --- | --- | --- | --- |
 | 01 | Adopt kit v0.4.0 in both discovery modes | R11, R14 | done | 5/5 |
-| 02 | Typed replies, error codes, contract tests | R1–R10 | in-progress | 11/11 |
+| 02 | Typed replies, error codes, contract tests | R1–R10 | done | 11/11 |
 | 03 | Contract client, docs and release | R12, R13, R15 | approved | 0/6 |
 
 ## Decision log
