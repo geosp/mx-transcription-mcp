@@ -38,7 +38,9 @@ valid across sessions and server restarts because they are the backend's own ids
 never exposed or accepted.
 
 **Replies.** Each reply has a short `message` for the user and a `next_action` for the agent, beside
-the structured fields. The message ends with the next action.
+the structured fields. The message ends with the next action. Every tool advertises the shape of
+its structured fields as an `outputSchema`; [tool-contracts.md](tool-contracts.md) documents them
+for programs.
 
 **Waiting.** `wait_s` (0 to 60) follows the job's SSE stream, falls back to polling every 2 s if the
 stream fails, and returns within about `wait_s` + 1 s. A wait that runs out is not an error:
@@ -69,6 +71,9 @@ Next action: Fix the request and call again; nothing was changed.
 | `backend_unavailable` | The backend can't be reached or isn't ready; nothing was changed | Try later |
 | `backend_incompatible` | A reply doesn't match the pinned contract, or a route is missing | The operator runs a compatible backend |
 | `outcome_unknown` | A write got no answer; it may or may not have happened | Check before trying again; `transcribe_media` is safe to call again |
+
+The error result's structured content carries the same category as `error.code`, which is what a
+program should read ([tool-contracts.md](tool-contracts.md#errors)).
 
 Backend error codes with a more specific next action: `unsupported_capability`,
 `unsupported_media`, `job_terminal`, `job_active`, `idempotency_conflict`, `config_conflict`,

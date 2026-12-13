@@ -6,6 +6,7 @@ Recorded runs of the server against a real mx-transcription stack.
 |---|---|
 | [2026-12-10-real-backend-run.md](2026-12-10-real-backend-run.md) | Every scenario of the brief's real-backend validation, over stdio and Streamable HTTP, against mx-transcription `7b50f16`: 36 checks, 0 failed. A cancel while queued is recorded as an observation: the backend then ignored it (mx-transcription#1) |
 | [2026-12-10-real-backend-run-after-fix.md](2026-12-10-real-backend-run-after-fix.md) | The same run after the backend's workers were rebuilt with the fix for mx-transcription#1 (`8c229eb`): 38 checks, 0 failed, including a job cancelled while queued ending `cancelled` |
+| [2026-12-12-typed-contract-client/](2026-12-12-typed-contract-client/README.md) | A client that uses the tools from their advertised contract alone, with no LLM: it validates every reply against its `outputSchema` and branches on `isError` and `error.code`. Its live runbook for stdio and HTTP in both discovery modes, and the owner's record once run |
 
 ## Re-running
 

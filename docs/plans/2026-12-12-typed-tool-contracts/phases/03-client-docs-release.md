@@ -1,9 +1,9 @@
 ---
 phase: 3
 title: Contract client, docs and release
-status: approved
-branch: null
-base: null
+status: in-progress
+branch: feat/1-typed-tool-contracts
+base: b4809e2fc193acde315ee2fdef407608181736fe
 delivers: [R12, R13, R15]
 design_review: { status: passed, rounds: 1, last: 2026-12-12 }
 impl_review: { status: none, rounds: 0, last: null }
@@ -21,7 +21,7 @@ is generated from the code, the owner's live run is recorded, and `v0.2.0` is re
 
 ### 1. Contract client
 
-- [ ] 1.1 Add `docs/demos/2026-12-12-typed-contract-client/contract_client.py` following the kit's
+- [x] 1.1 Add `docs/demos/2026-12-12-typed-contract-client/contract_client.py` following the kit's
   tested recipe: detect the mode, find each tool by exact name (asserting it comes first), keep its
   schemas, call directly or through `call_tool`, validate successes with `jsonschema`, branch on
   `isError` first and then `error.code`. It submits, waits, reads every piece of both transcript
@@ -34,12 +34,12 @@ is generated from the code, the owner's live run is recorded, and `v0.2.0` is re
 
 ### 2. Docs
 
-- [ ] 2.1 Add `scripts/gen_contract_docs.py` (and `scripts` to mypy's `files`) and the generated
+- [x] 2.1 Add `scripts/gen_contract_docs.py` (and `scripts` to mypy's `files`) and the generated
   part of `docs/tool-contracts.md`: a table per reply model and the code table from `Category`
   plus `server_error`; `tests/test_contract_docs.py` fails on drift (R13, D8). Verify: the test
   passes; editing a field description without regenerating fails it; strict mypy covers the
   script.
-- [ ] 2.2 Write the rest of `docs/tool-contracts.md`: a representative payload per tool; the error
+- [x] 2.2 Write the rest of `docs/tool-contracts.md`: a representative payload per tool; the error
   envelope, "check `isError` before `error`", and the failures that carry no code;
   `output_validation_failed` handling; artifacts and links per transport; cursors and bounds;
   versioning; upgrading from kit 0.3 and from the untyped provider; fix-forward and rollback. Link
@@ -56,7 +56,7 @@ is generated from the code, the owner's live run is recorded, and `v0.2.0` is re
 
 ### 4. Release
 
-- [ ] 4.1 Add `CHANGELOG.md` for `0.2.0`: the contract, what changes for clients that validate,
+- [x] 4.1 Add `CHANGELOG.md` for `0.2.0`: the contract, what changes for clients that validate,
   the upgrade notes, fix-forward and rollback (R15, D9). Verify: it links the contracts page and
   its migration section.
 - [ ] 4.2 After the owner merges, tag `v0.2.0` and publish a GitHub release whose notes link the

@@ -1,7 +1,8 @@
 # Decision log
 
-Significant decisions of the baseline, newest last. Each says what was decided, why, and what it
-costs.
+Significant decisions, newest last. Each says what was decided, why, and what it costs. D1 to D12
+are the baseline's; D13 to D15 come from the
+[typed tool contracts plan](plans/2026-12-12-typed-tool-contracts/plan.md).
 
 ## D1. Stateless layer over backend state
 
@@ -126,3 +127,38 @@ reaches `http://api:8000`, instead of `host.docker.internal`.
 
 **Why.** mx-transcription publishes its API on `127.0.0.1` only by default; joining its network
 avoids widening that binding.
+
+## D13. mcp-service-kit v0.4.0 pinned, FastMCP capped to its window
+
+**Decision.** The kit is pinned by tag at `v0.4.0`, and FastMCP at `>=4.2.6,<4.3`.
+
+**Why.** Typed contracts need what 0.4.0 adds: every typed tool's success is validated on the
+server, and `search_tools` lists an exactly named tool first. The kit audited FastMCP only below
+4.3, because its validator and search rely on FastMCP internals; 4.2.6 is this server's own
+minimum. Waiting for kit 1.0 would have blocked mx-knowledge#9, and copying the validator would
+have duplicated the kit. **Cost.** A FastMCP 4.3 upgrade waits for a kit release.
+
+## D14. Explicit output schemas on `ToolResult` handlers
+
+**Decision.** Each tool keeps returning its own `ToolResult` (the summary text, the structured
+content) and declares `output_schema=` from its reply model in `replies.py`. Every reply goes
+through `results.reply()`, which checks its fields against that model.
+
+**Why.** If a tool returned the model, FastMCP would write the text block as a JSON dump, losing
+the summary and next action that agents read, and would send every declared key, nulls
+included. A `model | ToolResult` annotation derives no schema at all. scanscribe-mcp made the
+same choice (its ADR-0008). **Cost.** A model and its builder must agree: a reply the model
+refuses becomes `server_error`, so every reply shape is checked in tests on both transports.
+
+## D15. Error envelope with the category as code
+
+**Decision.** A failure in a tool, reply building included, returns `isError` with
+`{"error": {"code", "message", "details"}}` in its structured content, beside the unchanged
+text. `code` is the category, or `server_error` for an unexpected fault; `message` repeats the
+text; `details` holds `next_action` and, when the backend gave one, `backend_code`.
+
+**Why.** Programs branch on a code, not on text. The 11 categories are the stable set the text
+already started with; the backend's own codes, about 25 and growing, are finer, so they go in
+`details`. A raised error can't carry structured content, so `tool_errors` records the failure
+and `tool_result()` returns it, the same way in every tool. **Cost.** A failed transcription is
+still a successful reply with the job's own `error`, so clients must check `isError` first.
