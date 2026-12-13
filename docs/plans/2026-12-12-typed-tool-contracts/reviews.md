@@ -108,3 +108,15 @@ Reviewers: contract ✅ · failure ✅ · scope ✅ (reports in `docs/reviews/20
 | I46 | Nit | scope | R11: the parity and edge-reply tests follow `--tool-discovery`, so one run checks one mode; the contract file's docstring says every cell runs both modes | fixed: `tests/test_tool_contracts.py` docstring says which replies follow `--tool-discovery` |
 | I47 | Nit | scope | R2: edge replies are validated in process and over HTTP, not through the stdio subprocess | accepted: the in-process client runs the same handlers with stdio settings; the subprocess cells cover R5–R7 |
 | I48 | Nit | scope | Risks: mode-pinned grids run identically in both CI steps; the suite went from ~67 s to ~98 s per mode, past the "~40 s" Risks line | accepted: Risks states the measured time (~80 s per mode, 497 tests; ~67 s before phase 02) |
+
+## 2026-12-12 · impl-review · phase 02 · round 2 · passed
+Diff base: `4932b30` (phase `base:`), committed range `4932b30..8e285ea`.
+Reviewers: failure ✅ (later round: the only lens that raised a Major in round 1; report in `docs/reviews/2026-12-12-typed-tool-contracts/raw/impl-review-phase02-r2-failure.md`)
+
+| ID | Sev | Lens | Finding | Resolution |
+| --- | --- | --- | --- | --- |
+| I49 | Nit | failure | R8, I27: `_file_result` would also leave out a branch-required key (`ref`, `job_status`, `category`, `detail`) or `status`; `check_upload` then fails on `r["ref"]` until the result expires, and a refused `status` still raises | accepted: those keys come from values typed where they are made (`refs.make`, `JobStatus`, `Category`) and pinned by tests, so a drift fails CI first; `_file_result`'s docstring now states the limit |
+| I50 | Nit | failure | R4, 1.1: with `MXT_RECORD_REPLIES=1` the parity test writes the fixture, then compares against it, so a recording run always passes; a run that fails partway re-records one transport only | fixed: `tests/test_reply_parity.py::check` skips after recording ("run again without MXT_RECORD_REPLIES to compare"), so a recording never reads as a pass; a partial recording shows as one skip, not two |
+
+## 2026-12-12 · design-review waived · plan (R10 scenario)
+Waived by the owner. The R10 scenario changed from "nothing is found" to "`transcribe_media` isn't among the hits" during phase 02 impl-review I39, because the kit's exact-name search returns the visible tools ranked instead of nothing. It narrows the wording to what the kit gives; no behavior or code changed, and `tests/test_http.py::test_scopes_hold_through_dynamic_call_tool` pins it. Overrode: `design_review: changes-requested` on the plan and phase 02, which would have rerun all three lenses (each raised a Major in round 1). Both are set to `waived`.

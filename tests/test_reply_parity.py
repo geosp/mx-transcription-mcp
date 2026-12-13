@@ -25,8 +25,9 @@ RECORD = os.environ.get("MXT_RECORD_REPLIES") == "1"
 
 
 def check(replies: dict[str, Any], path: Path) -> None:
-    if RECORD:
+    if RECORD:  # a recording is not a check: compare in a run without the variable
         path.write_text(json.dumps(replies, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+        pytest.skip(f"recorded {path.name}; run again without MXT_RECORD_REPLIES to compare")
     expected = json.loads(path.read_text())
     assert sorted(replies) == sorted(expected)
     for name, reply in expected.items():

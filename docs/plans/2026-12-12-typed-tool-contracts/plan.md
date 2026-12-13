@@ -5,7 +5,7 @@ created: 2026-12-12
 updated: 2026-12-12
 risk: standard
 triggers: []
-design_review: { status: changes-requested, rounds: 1, last: 2026-12-12 }
+design_review: { status: waived, rounds: 1, last: 2026-12-12 }
 approved: 2026-12-12
 adr_review: null
 ---

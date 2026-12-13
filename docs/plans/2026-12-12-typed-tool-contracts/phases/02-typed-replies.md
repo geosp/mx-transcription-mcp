@@ -5,8 +5,8 @@ status: impl-reviewed
 branch: feat/1-typed-tool-contracts
 base: 4932b30f1127c9407fbed93563a928695f663b6c
 delivers: [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10]
-design_review: { status: changes-requested, rounds: 1, last: 2026-12-12 }
-impl_review: { status: passed, rounds: 1, last: 2026-12-12 }
+design_review: { status: waived, rounds: 1, last: 2026-12-12 }
+impl_review: { status: passed, rounds: 2, last: 2026-12-12 }
 approved: 2026-12-12
 ---
 

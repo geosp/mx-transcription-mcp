@@ -137,8 +137,11 @@ def _file_result(fields: dict[str, Any]) -> dict[str, Any]:
     """A file's result through its model; a key the model refuses is left out and logged by name.
 
     Results are recorded after the backend may have acted, and inside the handlers that report
-    its failures, so a model that drifted from its builder must cost a key, never the result or
-    its ref: losing either would send the user to upload again and make a second job.
+    its failures, so a model that drifted from its builder must cost an optional key, never the
+    result or its ref: losing either would send the user to upload again and make a second job.
+    The keys a result always carries (`status`, `ref`, `job_status`, `category`, `detail`) come
+    from values typed where they are made (`refs.make`, the backend client's `JobStatus`,
+    `Category`) and pinned by tests, so a drift there fails CI rather than reaching this fallback.
     """
     try:
         return dump(UploadFileResult, fields)
