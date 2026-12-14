@@ -61,7 +61,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
   before the engine checks, waiting, and the visibility warning in its description (R1, R5, R6,
   R16, D1, D4, D5, D6). Verify: task 0.1's R5 and R6 tests pass; new tests cover R1 (a local
   listener that stays unused), R7, R8 and R16, over stdio and HTTP in both modes.
-- [ ] 3.3 Point agents at it: the instructions, the dynamic-discovery text and its example
+- [x] 3.3 Point agents at it: the instructions, the dynamic-discovery text and its example
   searches, and `transcribe_media` refusing a link before its other checks (R14, R15). Verify:
   in dynamic mode "transcribe a video link" returns `transcribe_url` first; the refusal tests
   pass on both transports.
