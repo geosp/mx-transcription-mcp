@@ -889,6 +889,8 @@ class FakeBackend:
         fingerprint = json.dumps({**accepted, "url": normalized}, sort_keys=True,
                                  separators=(",", ":"))  # fmt: skip
         key = request.headers.get("idempotency-key")
+        # Count every received submission (the insert and a replayed resend alike), like the file path.
+        self.url_submissions.append({"url": body["url"].strip(), **accepted, "key": key})
         if key is not None and key in self.keys and self.keys[key] in self.jobs:
             job = self.jobs[self.keys[key]]
             if job["fingerprint"] != fingerprint:
@@ -901,7 +903,6 @@ class FakeBackend:
         job_id = self._insert(filename=None, content_type=None, size=None, sha256=None,
                                url=body["url"].strip()[:2048], key=key, fingerprint=fingerprint,
                                **accepted)  # fmt: skip
-        self.url_submissions.append({"url": body["url"].strip(), **accepted, "key": key})
         if self.lose_replies > 0:
             self.lose_replies -= 1
             return Response("Internal Server Error", status_code=500)

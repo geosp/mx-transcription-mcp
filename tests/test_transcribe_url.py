@@ -138,6 +138,7 @@ async def test_links_turned_off_are_refused_before_the_engine_checks(
 
     text = await call_error(client, "transcribe_url", url=URL)
     result = await invoke(client, "transcribe_url", {"url": URL}, raise_on_error=False)
+    assert result.structured_content is not None
     error = result.structured_content["error"]
     assert text.startswith("[conflict]")
     assert error["details"]["backend_code"] == "ingestion_disabled"
@@ -149,13 +150,13 @@ async def test_a_409_ingestion_disabled_reads_like_links_turned_off(
 ) -> None:
     fake.fail_next.append(
         (
-            "POST",
             "/api/v1/transcriptions/from-url",
             409,
             {"detail": "URL ingestion is turned off", "code": "ingestion_disabled"},
         )  # fmt: skip
     )
     result = await invoke(client, "transcribe_url", {"url": URL}, raise_on_error=False)
+    assert result.structured_content is not None
     error = result.structured_content["error"]
     assert error["code"] == "conflict"
     assert error["details"]["backend_code"] == "ingestion_disabled"

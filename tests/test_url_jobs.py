@@ -38,7 +38,8 @@ async def test_a_downloading_url_job_is_listed_and_shown(
     assert item["source"]["url"] == URL
     assert item["source"]["filename"] is None and item["source"]["size_bytes"] is None
 
-    listed_text = (await invoke(client, "list_transcriptions", {})).content[0].text
+    listed = await invoke(client, "list_transcriptions", {})
+    listed_text = getattr(listed.content[0], "text", "")
     assert "example.org" in listed_text  # the list line names the link
 
     status = await call(client, "get_work_status", ref=ref)
