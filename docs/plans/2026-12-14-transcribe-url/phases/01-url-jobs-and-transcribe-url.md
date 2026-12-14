@@ -43,7 +43,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 2. URL jobs in every tool
 
-- [ ] 2.1 Reply models, builders and text lines accept URL jobs: nullable file fields, `url` on
+- [x] 2.1 Reply models, builders and text lines accept URL jobs: nullable file fields, `url` on
   URL jobs, the `downloading` stage, the two failure codes, `url_ingestion` (or null) in
   `describe_backend`, the link in list lines, and the artifact name fallback (R9–R12, R18, D3,
   D4). Verify: task 0.1's tests for R9–R12 pass on both transports; strict mypy.
