@@ -89,8 +89,9 @@ async def test_a_complete_url_job_can_be_read(client: Client[Any], fake: FakeBac
     assert transcript["summary"]["segment_count"] > 0
 
     artifact = await call(client, "get_artifact", ref=ref, format="srt")
-    # The artifact is named from the file name the backend gave the download.
-    assert Path(artifact["path"]).name == "talk.srt"
+    # Named from the download's file name, like a file job (stem-id, per default_name).
+    name = Path(artifact["path"]).name
+    assert name.startswith("talk-") and name.endswith(".srt")
 
 
 # -- R13 · failure guidance on a URL job names transcribe_url -------------------------------
