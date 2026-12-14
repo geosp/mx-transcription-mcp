@@ -1155,7 +1155,7 @@ Branches, checked against the advertised schema:
 | `invalid` | `validation_error`, `unsupported_capability`, `unsupported_media` | Fix the request and call again; nothing was changed. |
 | `not_found` | `not_found` | Check the ref with list_transcriptions; the transcription may have been deleted. |
 | `not_ready` | `not_complete` | Wait for the transcription with get_work_status(ref, wait_s=60), then call again. |
-| `conflict` | `job_terminal`, `job_active`, `idempotency_conflict`, `config_conflict` | Read the message, then call again. |
+| `conflict` | `job_terminal`, `job_active`, `idempotency_conflict`, `config_conflict`, `ingestion_disabled` | Read the message, then call again. |
 | `engine_disabled` | `engine_disabled` | Pick an enabled engine from describe_backend, or ask the operator to enable this one. |
 | `engine_unavailable` | `engine_unavailable` | Try again later; nothing was stored. describe_backend shows when the engine is running. |
 | `too_large` | `payload_too_large` | Use a smaller file; describe_backend lists the upload limits. |
@@ -1163,7 +1163,7 @@ Branches, checked against the advertised schema:
 | `backend_unavailable` | `workflow_unavailable`, `not_ready` | Try again later; nothing was changed by this call. |
 | `backend_incompatible` | — | The operator must run mx-transcription at commit 7b50f16 or a compatible later version. |
 | `outcome_unknown` | — | Check what happened with get_work_status or list_transcriptions before trying again. |
-| `server_error` | — | This is a server fault, not a problem with the request. Try once more; if it fails again, report it to the operator. After transcribe_media or cancel_transcription, check list_transcriptions or get_work_status before retrying. |
+| `server_error` | — | This is a server fault, not a problem with the request. Try once more; if it fails again, report it to the operator. After transcribe_media, transcribe_url or cancel_transcription, check list_transcriptions or get_work_status before retrying. |
 
 A backend code with its own next action, which replaces the category's:
 
@@ -1173,8 +1173,9 @@ A backend code with its own next action, which replaces the category's:
 | `unsupported_media` | `invalid` | Send a supported audio or video file; describe_backend lists the extensions. Nothing was stored. |
 | `job_terminal` | `conflict` | Nothing to do: the transcription already finished; get_work_status shows how. |
 | `job_active` | `conflict` | It is still running: cancel it with cancel_transcription, wait until get_work_status shows it cancelled, then delete it. |
-| `idempotency_conflict` | `conflict` | The backend holds a different request under this request's key, which shouldn't happen; call transcribe_media again with resubmit=true, and tell the operator. |
+| `idempotency_conflict` | `conflict` | The backend holds a different request under this request's key, which shouldn't happen; call transcribe_media or transcribe_url again with resubmit=true, and tell the operator. |
 | `config_conflict` | `conflict` | Someone changed the engine configuration at the same time; call again. |
+| `ingestion_disabled` | `conflict` | This backend has link ingestion turned off. Download the media and use transcribe_media with the file; nothing was stored. |
 | `forbidden` | `backend_auth` | The backend refused the admin operation: the operator must set MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY to a backend admin key. |
 
 <!-- END GENERATED -->

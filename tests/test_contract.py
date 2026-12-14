@@ -1,4 +1,4 @@
-"""Contract tests against the pinned OpenAPI file of mx-transcription (7b50f16).
+"""Contract tests against the pinned OpenAPI file of mx-transcription (c173370).
 
 (a) the pin is the recorded file; (b) every route the client calls is in the pin; (c) the
 submission fields and the engines patch validate against the pinned request schemas; (d) every
@@ -16,12 +16,12 @@ import httpx
 import pytest
 
 from mx_transcription_mcp.backend.client import ROUTES, route_url
-from mx_transcription_mcp.backend.models import EnginesPatch, SubmitFields
+from mx_transcription_mcp.backend.models import EnginesPatch, FromUrlRequest, SubmitFields
 
 from .contract_helpers import CONTRACT, PIN, spec, submission_schema, validate_reply, validator
 from .fake_backend.app import FakeBackend, fake_audio
 
-PIN_SHA256 = "a4017a4cb369f291524aca1fb46422a104c6064b56f849bb2a773f1cbdd8def0"
+PIN_SHA256 = "db44c7c87a03d1a0a4dfcc96af99d625dcdcd73f931e13570a98fdf57bbf5002"
 
 
 def test_pin_is_the_recorded_file() -> None:
@@ -96,6 +96,53 @@ def test_the_idempotency_key_fits_the_pinned_header() -> None:
     key = idempotency_key(fields, "a" * 64, after="b" * 32)
     [param] = spec()["paths"]["/api/v1/transcriptions"]["post"]["parameters"]
     assert len(key) <= param["schema"]["anyOf"][0]["maxLength"]
+
+
+def test_url_submission_body_validates() -> None:
+    schema = spec()["components"]["schemas"]["FromUrlIn"]
+    fields = SubmitFields(engine="faster-whisper", language="es", word_timestamps=True,
+                          formats=["json", "srt"], options={"beam_size": 5})  # fmt: skip
+    body = FromUrlRequest.for_url(fields, "https://example.org/a.mp3").body()
+    assert set(body) <= set(schema["properties"])
+    assert body["url"] == "https://example.org/a.mp3" and body["language"] == "es"
+    validator(schema).validate(body)
+    # A request with no language sends no `language` key at all (only what the backend hashes).
+    plain = FromUrlRequest.for_url(
+        SubmitFields(engine="faster-whisper", language=None, word_timestamps=False,
+                     formats=["json"], options={}), "https://example.org/a.mp3")  # fmt: skip
+    assert "language" not in plain.body()
+    validator(schema).validate(plain.body())
+
+
+def test_the_url_key_fits_the_pinned_header() -> None:
+    """A URL key (notes.md#d2) is a fixed-length digest, even for a full 2048-character link."""
+    from mx_transcription_mcp.tasks.transcribe import _key
+
+    fields = SubmitFields(engine="faster-whisper", language=None, word_timestamps=False,
+                          formats=["json"], options={})  # fmt: skip
+    link = "https://example.org/" + "a" * 2000
+    material = "url:" + json.dumps(
+        {
+            "engine": fields.engine,
+            "formats": fields.formats,
+            "language": fields.language,
+            "options": fields.options,
+            "url": link,
+            "word_timestamps": fields.word_timestamps,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    key = _key(material)
+    [param] = spec()["paths"]["/api/v1/transcriptions/from-url"]["post"]["parameters"]
+    assert len(key) <= param["schema"]["anyOf"][0]["maxLength"]
+
+
+def test_every_documented_error_code_is_mapped() -> None:
+    from mx_transcription_mcp.backend.errors import CODE_CATEGORIES
+
+    codes = spec()["components"]["schemas"]["ErrorCode"]["enum"]
+    assert [c for c in codes if c not in CODE_CATEGORIES] == []
 
 
 async def test_every_fake_reply_validates(fake: FakeBackend) -> None:

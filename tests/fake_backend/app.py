@@ -134,6 +134,7 @@ class FakeBackend:
     unavailable: set[str] = field(default_factory=set)
     max_bytes: int = 50 * 1024 * 1024
     max_duration_seconds: float = 21600.0
+    url_ingestion: bool = True
     segment_count: int = 12
     segment_text: str = "This is sentence number {i} of the recording"
     auto_run_s: float | None = None  # jobs run on their own and complete after this long
@@ -512,6 +513,8 @@ class FakeBackend:
             "upload": {"max_bytes": self.max_bytes,
                        "max_duration_seconds": self.max_duration_seconds,
                        "extensions": list(EXTENSIONS)},
+            "url_ingestion": {"enabled": self.url_ingestion, "max_bytes": self.max_bytes,
+                              "max_duration_seconds": self.max_duration_seconds},
         })  # fmt: skip
 
     async def engines(self, request: Request) -> Response:
