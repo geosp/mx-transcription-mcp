@@ -71,7 +71,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 - [x] 4.1 Reply scenarios and fixtures for `transcribe_url` and URL jobs; regenerate
   `docs/tool-contracts.md`, with an example reply and a section on links (R18, D7). Verify:
   tests/test_tool_contracts.py and tests/test_contract_docs.py pass in both modes.
-- [ ] 4.2 docs/tools.md, the README's tools table, docs/getting-started.md (a link example and
+- [x] 4.2 docs/tools.md, the README's tools table, docs/getting-started.md (a link example and
   the visibility warning), docs/architecture.md, docs/deployment.md (the rollout order, stdio
   checkouts included), docs/decision-log.md (D2, D3 and D6 as new entries), the CHANGELOG for
   `0.2.1`, and the version in `pyproject.toml` and `uv.lock` (D6, D7). Verify: every relative
