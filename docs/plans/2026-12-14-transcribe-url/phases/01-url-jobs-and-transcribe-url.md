@@ -31,7 +31,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 1. Backend contract
 
-- [ ] 1.1 Move the pin to mx-transcription `c173370` and teach the backend client the `from-url`
+- [x] 1.1 Move the pin to mx-transcription `c173370` and teach the backend client the `from-url`
   route, nullable source fields, `source.url`, `url_ingestion`, and the `ingestion_disabled` code
   and its next action. Give the fake's capabilities reply `url_ingestion` in the same change. The
   general `backend_incompatible` action keeps `7b50f16`; docs/baseline-status.md stays as a
