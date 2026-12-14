@@ -25,7 +25,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 0. Tests first
 
-- [ ] 0.1 Write the failing tests for R2–R6, R9–R13 and R17, and the `older_backend` helper,
+- [x] 0.1 Write the failing tests for R2–R6, R9–R13 and R17, and the `older_backend` helper,
   and commit them on their own. Verify: each new test fails because a tool or fake helper is
   missing, not because of a mistake in the test; every other test passes.
 
