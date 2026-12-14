@@ -53,11 +53,11 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 3. The tool
 
-- [ ] 3.1 The submission: the link check, the key, the reuse scan by exact `source.url`, resends
+- [x] 3.1 The submission: the link check, the key, the reuse scan by exact `source.url`, resends
   and the resubmit chain, shared with `transcribe_media`'s code rather than copied; no log line
   holds a link (R1–R4, R7, R8, R17, D2). Verify: task 0.1's R2–R4 and R17 tests pass; the
   existing `transcribe_media`, spooled-upload and `check_upload` tests pass unchanged.
-- [ ] 3.2 The tool `transcribe_url`: its reply model, scope, annotations, the capability checks
+- [x] 3.2 The tool `transcribe_url`: its reply model, scope, annotations, the capability checks
   before the engine checks, waiting, and the visibility warning in its description (R1, R5, R6,
   R16, D1, D4, D5, D6). Verify: task 0.1's R5 and R6 tests pass; new tests cover R1 (a local
   listener that stays unused), R7, R8 and R16, over stdio and HTTP in both modes.
