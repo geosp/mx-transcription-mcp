@@ -47,7 +47,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
   URL jobs, the `downloading` stage, the two failure codes, `url_ingestion` (or null) in
   `describe_backend`, the link in list lines, and the artifact name fallback (R9–R12, R18, D3,
   D4). Verify: task 0.1's tests for R9–R12 pass on both transports; strict mypy.
-- [ ] 2.2 Failure guidance by source: the two new codes, link wording for file-worded codes, and
+- [x] 2.2 Failure guidance by source: the two new codes, link wording for file-worded codes, and
   a resubmit hint naming `transcribe_url` on URL jobs (R13). Verify: task 0.1's R13 tests and
   `test_the_job_failure_codes_listed_are_the_ones_with_next_actions` pass.
 
