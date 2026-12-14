@@ -76,7 +76,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
   checkouts included), docs/decision-log.md (D2, D3 and D6 as new entries), the CHANGELOG for
   `0.2.1`, and the version in `pyproject.toml` and `uv.lock` (D6, D7). Verify: every relative
   link resolves; `serverInfo.version` is `0.2.1`; `uv sync --locked` passes.
-- [ ] 4.3 The contract client gains `--link`: it submits the link, waits, reads the transcript
+- [x] 4.3 The contract client gains `--link`: it submits the link, waits, reads the transcript
   and checks that a repeat returns the same ref; CI runs it against the fake backend (R2).
   Verify: tests/test_contract_client.py covers the link steps on both transports in both modes.
 
