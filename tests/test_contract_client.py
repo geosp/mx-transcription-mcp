@@ -44,6 +44,7 @@ CLIENT = ROOT / "docs" / "demos" / "2026-12-12-typed-contract-client" / "contrac
 MODES: list[Discovery] = ["eager", "dynamic"]
 LINK_TOKEN = re.compile(r"/(uploads|files)/[A-Za-z0-9_-]{20,}")
 MEDIA = "talk #1.mp3"  # a name a URL must escape
+LINK = "https://example.org/contract-link.mp3"  # public media: the record may show the link
 OBJECT = {"type": "object"}
 
 
@@ -143,6 +144,49 @@ def test_the_client_runs_its_lifecycle(
         assert "saved at <output>/" in record  # the artifact's path, redacted
     else:
         assert f"PUT {MEDIA}: 200" in record
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("transport", ["stdio", "http"])
+def test_the_client_submits_a_link_and_a_repeat_returns_the_same_job(
+    fake: FakeBackend, live_fake: LiveServer, admin_key: str, tmp_path: Path, media: Path,
+    transport: str, mode: Discovery,
+) -> None:  # fmt: skip
+    """`--link` (this plan's R2): submit, wait, read it, and a repeat returns the same ref."""
+    fake.auto_run_s = 0.3
+    fake.failing_files = {"broken.mp4": ("media_invalid", "moov atom not found")}
+    env = client_env(fake, live_fake, admin_key)
+    secrets = [fake.api_key, admin_key]
+    if transport == "http":
+        with serve_http(
+            live_fake.url, fake.api_key, tmp_path, discovery=mode, **all_tools(admin_key)
+        ) as server:
+            token = server.tokens["owner"]
+            secrets.append(token)
+            done = run_client("http", mode, media, env | {"MXT_MCP_TOKEN": token},
+                              "--url", f"{server.url}/mcp", "--link", LINK)  # fmt: skip
+    else:
+        done = run_client("stdio", mode, media, env, "--link", LINK)
+    record = passed(done)
+    assert "## Link" in record and LINK in record  # public media: the record shows the link
+    assert "(from a link) is complete" in record
+    assert "transcribe_url with the same link again: the same ref" in record
+    assert ("POST", "/api/v1/transcriptions/from-url") in fake.requests
+    links = [job for job in fake.jobs.values() if job.get("url") == LINK]
+    assert len(links) == 1 and links[0]["status"] == "complete", links
+    for output in (record, done.stderr):
+        assert not any(secret in output for secret in secrets)
+        assert not LINK_TOKEN.search(output), output
+
+
+def test_the_link_step_is_skipped_without_the_argument(
+    fake: FakeBackend, live_fake: LiveServer, admin_key: str, media: Path
+) -> None:
+    """No `--link`: the record says the step was skipped and no `from-url` request is made."""
+    fake.auto_run_s = 0.3
+    fake.failing_files = {"broken.mp4": ("media_invalid", "moov atom not found")}
+    record = passed(run_client("stdio", "eager", media, client_env(fake, live_fake, admin_key)))
+    assert "--link" in record and "from-url" not in str(fake.requests)
 
 
 def test_a_four_segment_transcript_still_reads_by_cursor(
