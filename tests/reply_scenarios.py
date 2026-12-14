@@ -181,6 +181,12 @@ async def common_scenarios(r: Recorder, fake: FakeBackend, monkeypatch: pytest.M
     await r("configure_engines.both", "configure_engines", enabled_engines=both,
             default_engine="faster-whisper")  # fmt: skip
 
+    # transcribe_url: the same reply on both transports — a new link job, then a resubmitted one
+    url = "https://example.org/talk.mp3"
+    started = await r("transcribe_url.new", "transcribe_url", url=url)
+    fake.fail(refs.parse(started["ref"]), "media_unavailable", "the download failed")
+    await r("transcribe_url.resubmitted", "transcribe_url", url=url, resubmit=True)
+
 
 async def stdio_replies(
     fake: FakeBackend, live_fake: LiveServer, admin_key: str, tmp_path: Path,

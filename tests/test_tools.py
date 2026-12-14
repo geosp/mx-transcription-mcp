@@ -80,7 +80,12 @@ async def test_the_stdio_catalog_and_its_annotations(
 ) -> None:
     async with mcp_client_for(asgi_service_for(fake, tmp_path, tool_discovery="eager")) as mcp:
         tools = {tool.name: tool for tool in await mcp.list_tools()}
-    assert set(tools) == READ_TOOLS | {"transcribe_media", "get_artifact", "cancel_transcription"}
+    assert set(tools) == READ_TOOLS | {
+        "transcribe_media",
+        "transcribe_url",
+        "get_artifact",
+        "cancel_transcription",
+    }
     notes = {name: annotations_of(tool) for name, tool in tools.items()}
     for name in READ_TOOLS:
         assert notes[name].read_only_hint is True, name
@@ -90,10 +95,17 @@ async def test_the_stdio_catalog_and_its_annotations(
         False,
         True,
     )
+    url = notes["transcribe_url"]
+    assert (url.read_only_hint, url.destructive_hint, url.idempotent_hint) == (
+        False,
+        False,
+        True,
+    )
     assert notes["get_artifact"].read_only_hint is False  # it writes a local file
     assert notes["cancel_transcription"].destructive_hint is True
-    for tool in tools.values():
-        assert annotations_of(tool).open_world_hint is False
+    for name, tool in tools.items():
+        # transcribe_url is the only open-world tool: its backend fetches the link itself.
+        assert annotations_of(tool).open_world_hint is (name == "transcribe_url"), name
         assert tool.description and len(tool.description) < 1200
 
 
@@ -111,6 +123,7 @@ async def test_delete_and_admin_tools_appear_only_when_enabled(
     assert set(tools) == READ_TOOLS | {
         "get_artifact",
         "transcribe_media",
+        "transcribe_url",
         "cancel_transcription",
     } | (optional if enabled else set())
     if enabled:

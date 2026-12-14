@@ -400,6 +400,40 @@ against its tool's schema and reply model.
 
 </details>
 
+<details><summary>transcribe_url · stdio and HTTP: a new link job</summary>
+
+<!-- reply: TranscribeUrlReply -->
+```json
+{
+  "cancel_requested": false,
+  "created_at": "2026-12-14T10:00:00Z",
+  "engine": "faster-whisper",
+  "formats": ["json", "txt", "srt", "vtt"],
+  "language": "auto",
+  "message": "transcription:00000000000000000000000000000001: a new transcription, running (downloading, 20%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "progress": 0.2,
+  "ref": "transcription:00000000000000000000000000000001",
+  "replayed": false,
+  "reused": false,
+  "source": {
+    "duration_seconds": null,
+    "filename": null,
+    "has_video": null,
+    "sha256": null,
+    "size_bytes": null,
+    "url": "https://example.org/talk.mp3"
+  },
+  "stage": "downloading",
+  "status": "running",
+  "updated_at": "2026-12-14T10:00:00Z",
+  "waited_out": false,
+  "word_timestamps": false
+}
+```
+
+</details>
+
 <details><summary>transcribe_media · HTTP: an upload link</summary>
 
 <!-- reply: TranscribeMediaLinkReply -->
@@ -894,6 +928,60 @@ Branches, checked against the advertised schema:
 
 - When `results.<name>.status` is `"done"`: requires `ref`, `job_status`; forbids `category`, `detail`, `code`, `sha256`.
 - When `results.<name>.status` is `"failed"`: requires `category`, `detail`; forbids `ref`, `job_status`, `replayed`, `reused`, `uploads`, `resubmitted_after`, `settled`.
+
+### `transcribe_url` · stdio and HTTP
+
+`TranscribeUrlReply`: The transcription a link started, or the identical one it already has.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | string | yes | The reply as a person reads it, ending with 'Next action: …'; the same text as the reply's text block |
+| `next_action` | string | yes | What to do next |
+| `ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
+| `status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` | yes | queued, running, complete, failed or cancelled |
+| `stage` | string | yes | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
+| `progress` | integer \| number | yes | The share done, 0-1 |
+| `engine` | string | yes | The engine it runs on |
+| `language` | string | yes | The requested language code, or auto to detect it |
+| `created_at` | string | yes | When it was submitted, an ISO 8601 time in UTC |
+| `error` | object | no | Why it failed, when it did |
+| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `error.message` | string | yes | The backend's explanation |
+| `source` | object | yes | The job's source: an uploaded file, or a link |
+| `source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
+| `source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
+| `source.url` | string | no | The link the job was made from; absent for an uploaded file |
+| `source.sha256` | string \| null | yes | SHA-256 of the file's bytes; null for a link whose download hasn't landed |
+| `source.has_video` | boolean \| null | yes | Whether the file has video; null until known |
+| `word_timestamps` | boolean | yes | Whether each word is timed |
+| `formats` | array of string | yes | The artifact formats it produces |
+| `options` | object | no | The engine options it was given |
+| `progress_detail` | object | no | Seconds of media done and in all, when the backend reports them |
+| `progress_detail.processed_seconds` | integer \| number | no | Seconds of media done |
+| `progress_detail.total_seconds` | integer \| number | no | Seconds of media in all |
+| `cancel_requested` | boolean | yes | Whether a cancellation was asked for |
+| `updated_at` | string | yes | When it last changed, an ISO 8601 time in UTC |
+| `completed_at` | string | no | When it reached a final status, an ISO 8601 time in UTC |
+| `result` | object | no | The transcript's summary, once complete (a backend may omit it) |
+| `result.language` | string | no | The transcript's language code |
+| `result.language_source` | string | no | How the language was chosen, e.g. requested or detected |
+| `result.language_probability` | integer \| number | no | The detector's confidence, 0-1, when it detected the language |
+| `result.duration_seconds` | integer \| number | no | The audio's length in seconds |
+| `result.segment_count` | integer | no | Segments in the transcript |
+| `result.word_count` | integer | no | Words in the transcript |
+| `result.character_count` | integer | no | Characters in the transcript |
+| `result.model` | string | no | The engine's model |
+| `result.model_version` | string | no | The model's version |
+| `result.inference_seconds` | integer \| number | no | Seconds the engine spent transcribing |
+| `result.warnings` | array of string | no | The backend's first 5 warnings, when it gave any |
+| `result.features` | object | no | What the transcript holds, as the backend reports it, e.g. {"word_timestamps": "present"} |
+| `result.engine` | string | yes | The engine that transcribed it |
+| `result.warning_count` | integer | yes | How many warnings the backend gave |
+| `reused` | boolean | yes | An identical earlier link transcription was returned |
+| `replayed` | boolean | yes | The backend recognised the request and returned the original |
+| `waited_out` | boolean | yes | wait_s ran out before a final status |
+| `resubmitted_after` | string | no | The failed or cancelled transcription this one replaces |
 
 ### `get_work_status` · stdio and HTTP
 

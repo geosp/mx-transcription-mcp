@@ -185,3 +185,84 @@ async def test_the_link_never_reaches_the_logs(
     logs = "\n".join(r.getMessage() for r in server_records)
     assert marker not in logs
     assert "example.org/media.mp3" not in logs
+
+
+# -- R7 · only http(s) links of 1–2048 characters are sent ---------------------------------------
+
+# Task 0.1 did not cover these; task 3.2 adds them (it adds to the spec, never changes it).
+
+FROM_URL = "/api/v1/transcriptions/from-url"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["ftp://example.org/talk.mp3", "https:///talk.mp3", "", "https://example.org/" + "a" * 2029],
+)
+async def test_an_unforwardable_link_is_refused_before_anything_is_sent(
+    client: Client[Any], fake: FakeBackend, bad: str
+) -> None:
+    assert (await call_error(client, "transcribe_url", url=bad)).startswith("[invalid]")
+    assert ("POST", FROM_URL) not in fake.requests  # nothing reached the backend
+
+
+async def test_a_link_at_the_limit_with_spaces_around_it_is_sent(
+    client: Client[Any], fake: FakeBackend
+) -> None:
+    trimmed = "https://example.org/" + "a" * (2048 - len("https://example.org/"))
+    out = await call(client, "transcribe_url", url=f"  {trimmed}  ")
+    assert len(trimmed) == 2048 and out["status"] == "queued"
+    assert fake.url_submissions and fake.url_submissions[-1]["url"] == trimmed
+
+
+# -- R8 · a link the backend refuses at submission makes no job -------------------------------
+
+
+async def test_a_link_the_backend_refuses_makes_no_job_and_loses_its_secret(
+    client: Client[Any], fake: FakeBackend
+) -> None:
+    fake.fail_next.append(
+        (
+            FROM_URL,
+            422,
+            {
+                "detail": "cannot fetch https://media.invalid/SECRET-QUERY-MARKER",
+                "code": "validation_error",
+            },
+        )  # fmt: skip
+    )
+    result = await invoke(client, "transcribe_url", {"url": URL}, raise_on_error=False)
+    assert result.structured_content is not None
+    error = result.structured_content["error"]
+    assert error["code"] == "invalid"
+    assert "SECRET-QUERY-MARKER" not in error["message"]  # the reason is scrubbed
+    assert not fake.jobs
+
+
+# -- R1 · the server only forwards the link, never opens it --------------------------------------
+
+
+async def test_the_server_never_connects_to_the_link(
+    client: Client[Any], fake: FakeBackend
+) -> None:
+    import socket
+
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    listener.listen(1)
+    try:
+        result = await invoke(
+            client, "transcribe_url", {"url": f"http://127.0.0.1:{port}/media.mp3"},
+            raise_on_error=False,
+        )  # fmt: skip
+        assert result.is_error  # the backend refuses a private address: the link is never fetched
+    finally:
+        listener.setblocking(False)
+        connected = True
+        try:
+            listener.accept()
+        except OSError:
+            connected = False
+        listener.close()
+    assert ("POST", FROM_URL) in fake.requests  # the link was handed to the backend
+    assert not connected  # and the server never dialed the link's host

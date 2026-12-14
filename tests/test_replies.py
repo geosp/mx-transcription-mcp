@@ -118,6 +118,10 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
         set(),
     ),  # fmt: skip
     r.SubmitRequest: ({"engine", "language", "word_timestamps", "formats", "options"}, set()),
+    r.TranscribeUrlReply: (
+        REPLIED | FULL_JOB_ALWAYS | {"reused", "replayed", "waited_out"},
+        FULL_JOB_WHEN | {"resubmitted_after"},
+    ),  # fmt: skip
     # Flat over both branches: a known job's keys are optional here and required by the
     # schema's `if status is a job status` clause.
     r.GetWorkStatusReply: (
@@ -215,7 +219,7 @@ def test_keys_match_the_audit(model: type[BaseModel]) -> None:
 def test_the_audit_covers_every_public_model() -> None:
     public = {m for m in every_model() if not m.__name__.startswith("_")}
     assert public == set(AUDIT)
-    assert len(REPLY_MODELS) == 12  # ten tools, two of them with a shape per transport
+    assert len(REPLY_MODELS) == 13  # eleven tools, two of them with a shape per transport
 
 
 @pytest.mark.parametrize("model", every_model(), ids=lambda m: m.__name__)

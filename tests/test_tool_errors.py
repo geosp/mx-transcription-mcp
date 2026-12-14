@@ -175,6 +175,7 @@ def success_args(tool: str, fake: FakeBackend, roots: Path) -> dict[str, Any]:
     args: dict[str, dict[str, Any]] = {
         "describe_backend": {},
         "transcribe_media": {"path": str(media)},
+        "transcribe_url": {"url": "https://example.org/a.mp3"},
         "get_work_status": {"ref": done},
         "list_transcriptions": {},
         "get_transcript": {"ref": done},

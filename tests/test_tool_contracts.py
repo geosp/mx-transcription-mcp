@@ -63,6 +63,7 @@ def reply_models(http: bool) -> dict[str, type[BaseModel]]:
     models: dict[str, type[BaseModel]] = {
         "describe_backend": r.DescribeBackendReply,
         "transcribe_media": r.TranscribeMediaLinkReply if http else r.TranscribeMediaLocalReply,
+        "transcribe_url": r.TranscribeUrlReply,
         "get_work_status": r.GetWorkStatusReply,
         "list_transcriptions": r.ListTranscriptionsReply,
         "get_transcript": r.GetTranscriptReply,

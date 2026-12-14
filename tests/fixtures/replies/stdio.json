@@ -99,13 +99,13 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "Cancellation requested; transcription:00000000000000000000000000000033 is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=30).",
-   "next_action": "Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=30).",
+   "message": "Cancellation requested; transcription:00000000000000000000000000000035 is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=30).",
+   "next_action": "Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=30).",
    "options": {
     "beam_size": 5
    },
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000033",
+   "ref": "transcription:00000000000000000000000000000035",
    "source": {
     "duration_seconds": null,
     "filename": "slow.mp3",
@@ -119,7 +119,7 @@
    "waited_out": true,
    "word_timestamps": false
   },
-  "text": "Cancellation requested; transcription:00000000000000000000000000000033 is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=30).",
+  "text": "Cancellation requested; transcription:00000000000000000000000000000035 is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=30).",
   "tool": "cancel_transcription"
  },
  "configure_engines": {
@@ -855,7 +855,7 @@
   "structured": {
    "chars": 86,
    "max_chars": 6000,
-   "message": "transcription:00000000000000000000000000000036: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "message": "transcription:00000000000000000000000000000038: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
    "mode": "segments",
    "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
    "offset": 0,
@@ -891,7 +891,7 @@
     "language_source": "detected",
     "model": "base",
     "model_version": "rev-1",
-    "ref": "transcription:00000000000000000000000000000036",
+    "ref": "transcription:00000000000000000000000000000038",
     "segment_count": 2,
     "source": {
      "duration_seconds": 10.0,
@@ -906,7 +906,7 @@
    },
    "total_segments": 2
   },
-  "text": "transcription:00000000000000000000000000000036: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "text": "transcription:00000000000000000000000000000038: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
   "tool": "get_transcript"
  },
  "get_transcript.segments.time_range": {
@@ -2607,13 +2607,13 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000033: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
-   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+   "message": "transcription:00000000000000000000000000000035: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=60).",
    "options": {
     "beam_size": 5
    },
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000033",
+   "ref": "transcription:00000000000000000000000000000035",
    "replayed": false,
    "reused": false,
    "source": {
@@ -2630,7 +2630,7 @@
    "waited_out": true,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000033: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+  "text": "transcription:00000000000000000000000000000035: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000035', wait_s=60).",
   "tool": "transcribe_media"
  },
  "transcribe_media.replayed": {
@@ -2645,10 +2645,10 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000032: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
-   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+   "message": "transcription:00000000000000000000000000000034: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000032",
+   "ref": "transcription:00000000000000000000000000000034",
    "replayed": true,
    "reused": false,
    "source": {
@@ -2665,7 +2665,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000032: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+  "text": "transcription:00000000000000000000000000000034: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
   "tool": "transcribe_media"
  },
  "transcribe_media.resubmitted": {
@@ -2844,10 +2844,10 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000034: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
-   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
+   "message": "transcription:00000000000000000000000000000036: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000036', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000036', wait_s=60).",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000034",
+   "ref": "transcription:00000000000000000000000000000036",
    "replayed": false,
    "reused": false,
    "source": {
@@ -2867,7 +2867,78 @@
    ],
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000034: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000034', wait_s=60).",
+  "text": "transcription:00000000000000000000000000000036: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000036', wait_s=60).",
   "tool": "transcribe_media"
+ },
+ "transcribe_url.new": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000032: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000032",
+   "replayed": false,
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": null,
+    "has_video": null,
+    "sha256": null,
+    "size_bytes": null,
+    "url": "https://example.org/talk.mp3"
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000032: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+  "tool": "transcribe_url"
+ },
+ "transcribe_url.resubmitted": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000033: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000033",
+   "replayed": false,
+   "resubmitted_after": "transcription:00000000000000000000000000000032",
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": null,
+    "has_video": null,
+    "sha256": null,
+    "size_bytes": null,
+    "url": "https://example.org/talk.mp3"
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000033: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+  "tool": "transcribe_url"
  }
 }

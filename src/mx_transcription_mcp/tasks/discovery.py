@@ -10,7 +10,7 @@ before a byte of media moves. The backend checks again; this is only the early a
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -169,11 +169,18 @@ async def check_submission(
     word_timestamps: bool,
     formats: Sequence[str] | None,
     options: Mapping[str, Any] | None,
+    before_engine: Callable[[Capabilities], None] | None = None,
 ) -> Checked:
-    """Read capabilities and engines, normalize the request as the backend does, and check it."""
+    """Read capabilities and engines, normalize the request as the backend does, and check it.
+
+    `before_engine`, if given, runs on the capabilities right after they are read and before the
+    engine is chosen, so a submission whose route the backend can't serve is refused first (R5, R6).
+    """  # fmt: skip
     if options is not None and not isinstance(options, Mapping):
         raise TaskError(Category.INVALID, "options must be a JSON object")
     capabilities, engines = await asyncio.gather(api.capabilities(), api.engines())
+    if before_engine is not None:
+        before_engine(capabilities)
     chosen = resolve_engine(engines, engine)
     fields = SubmitFields(
         engine=chosen.name,

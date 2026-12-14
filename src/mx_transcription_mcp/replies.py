@@ -448,6 +448,22 @@ class TranscribeMediaLinkReply(_Replied):
     request: SubmitRequest = Field(description="The settings each file is submitted with")
 
 
+# -- transcribe_url --------------------------------------------------------------------------
+
+
+class TranscribeUrlReply(FullJob, _Replied):
+    """The transcription a link started, or the identical one it already has."""
+
+    reused: bool = Field(description="An identical earlier link transcription was returned")
+    replayed: bool = Field(
+        description="The backend recognised the request and returned the original"
+    )
+    waited_out: bool = Field(description="wait_s ran out before a final status")
+    resubmitted_after: str | Absent = Field(
+        None, description="The failed or cancelled transcription this one replaces"
+    )
+
+
 # -- get_work_status -------------------------------------------------------------------------
 
 

@@ -212,6 +212,7 @@ async def test_a_wrong_token_is_refused(http_server: HttpServer) -> None:
 
 SCOPE_CASES = [
     ("reader", "transcribe_media", {"file_names": ["a.mp3"]}),
+    ("reader", "transcribe_url", {"url": "https://example.org/a.mp3"}),
     ("reader", "cancel_transcription", {"ref": "transcription:" + "a" * 32}),
     ("writer", "delete_transcription", {"ref": "transcription:" + "a" * 32,
                                         "confirm_ref": "transcription:" + "a" * 32}),
@@ -603,6 +604,7 @@ async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> No
     assert listed == (DISCOVERY_TOOLS if discovery_mode() == "dynamic" else set(TOOL_SCOPES))
     seen: dict[str, dict[str, Any]] = {}
     seen["describe_backend"] = await call(owner, "describe_backend")
+    seen["transcribe_url"] = await call(owner, "transcribe_url", url="https://example.org/talk.mp3")
     link = await link_for(owner, "talk.mp3", language="en", word_timestamps=True)
     seen["transcribe_media"] = link
     assert put(f"{link['upload_url']}/talk.mp3", fake_audio(2)).status_code == 200

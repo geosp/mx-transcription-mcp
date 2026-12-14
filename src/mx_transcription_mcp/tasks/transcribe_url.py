@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from ..backend.client import BackendClient, Submitted
 from ..backend.errors import Category
@@ -32,6 +33,8 @@ def check_link(url: str) -> str:
         raise TaskError(Category.INVALID, "give url: a link to a media file the backend downloads")
     if not link.lower().startswith(("http://", "https://")):
         raise TaskError(Category.INVALID, "url must be an http:// or https:// link")
+    if not urlsplit(link).hostname:
+        raise TaskError(Category.INVALID, "the link must name a host to fetch")
     if len(link) > MAX_LINK:
         raise TaskError(Category.INVALID, f"the link is longer than {MAX_LINK} characters")
     return link
