@@ -68,7 +68,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 4. Contracts, docs and client
 
-- [ ] 4.1 Reply scenarios and fixtures for `transcribe_url` and URL jobs; regenerate
+- [x] 4.1 Reply scenarios and fixtures for `transcribe_url` and URL jobs; regenerate
   `docs/tool-contracts.md`, with an example reply and a section on links (R18, D7). Verify:
   tests/test_tool_contracts.py and tests/test_contract_docs.py pass in both modes.
 - [ ] 4.2 docs/tools.md, the README's tools table, docs/getting-started.md (a link example and
