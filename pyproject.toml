@@ -1,15 +1,17 @@
 [project]
 name = "mx-transcription-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that lets AI agents use mx-transcription's audio and video transcription through a few task-oriented tools."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 
 dependencies = [
-    "fastmcp>=4.2.6,<5",
+    # Capped at the window mcp-service-kit 0.4 audits: its output validation and exact-name
+    # search rely on FastMCP internals. 4.2.6 is this server's own minimum.
+    "fastmcp>=4.2.6,<4.3",
     "httpx>=0.28",
     "httpx-sse>=0.4.3",
-    "mcp-service-kit",
+    "mcp-service-kit>=0.4.0,<0.5",
     "mcp-types>=2.3",
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
@@ -39,8 +41,8 @@ build-backend = "uv_build"
 module-name = "mx_transcription_mcp"
 
 [tool.uv.sources]
-# Pinned by tag, never a branch (v0.3.0 = 8db0ecbf8064edce11dcaa78dc2407a6336a9d78).
-mcp-service-kit = { git = "https://github.com/geosp/mcp-service-kit", tag = "v0.3.0" }
+# Pinned by tag, never a branch (v0.4.0 = a90a076f83bff1ff1390afca984d27df0310e3fb).
+mcp-service-kit = { git = "https://github.com/geosp/mcp-service-kit", tag = "v0.4.0" }
 
 [tool.ruff]
 line-length = 100
@@ -54,7 +56,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "docs/demos"]
+files = ["src", "tests", "docs/demos", "scripts"]
 mypy_path = "src"
 
 [tool.pytest.ini_options]

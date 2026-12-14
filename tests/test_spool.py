@@ -28,9 +28,17 @@ from mx_transcription_mcp.server import MxtMCPServer
 from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs, transcribe
 
-from .conftest import LiveServer, call, free_port
+from .conftest import LiveServer, call
 from .fake_backend.app import FakeBackend, fake_audio
-from .test_http import HttpServer, http_config, link_for, put, write_tokens
+from .test_http import (
+    HttpServer,
+    drift,
+    http_config,
+    link_for,
+    put,
+    serve_http,
+    write_tokens,
+)
 
 
 @pytest.fixture
@@ -47,12 +55,8 @@ def spool_server(
 ) -> Iterator[HttpServer]:  # fmt: skip
     monkeypatch.setattr(transcribe, "BACKOFF_S", (0.0, 0.0))
     mxt = {"spool_uploads": True, "spool_dir": spool_dir, **getattr(request, "param", {})}
-    port = free_port()
-    tokens = write_tokens(tmp_path / "tokens.json")
-    config = http_config(tmp_path, live_fake.url, api_key, port, **mxt)
-    app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
-    with LiveServer(app, port=port) as live:
-        yield HttpServer(live.url, tokens, tmp_path / "tokens.json", config)
+    with serve_http(live_fake.url, api_key, tmp_path, **mxt) as server:
+        yield server
 
 
 @pytest.fixture
@@ -137,6 +141,20 @@ async def test_a_never_answered_upload_is_settled_by_check_upload(
     again = await upload(owner, "a.mp3", data)
     assert again["ref"] == result["ref"] and fake.uploads == sent
     assert list(spool_dir.iterdir()) == []
+
+
+async def test_a_settled_result_its_model_refuses_still_settles(
+    owner: Client[Any], fake: FakeBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drift(monkeypatch, "settled")
+    fake.lose_replies = 1
+    fake.drop_before_store = transcribe.SUBMIT_ATTEMPTS - 1
+    out = await link_for(owner, "a.mp3")
+    assert put(f"{out['upload_url']}/a.mp3", fake_audio(2)).status_code == 502
+    status = await call(owner, "check_upload", upload_id=out["upload_id"])
+    result = status["results"]["a.mp3"]
+    assert result["status"] == "done" and "settled" not in result
+    assert refs.parse(result["ref"]) in fake.jobs and len(fake.jobs) == 1
 
 
 async def test_a_failed_job_is_returned_unless_resubmit(

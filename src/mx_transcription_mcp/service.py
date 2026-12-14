@@ -22,7 +22,7 @@ import httpx
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_access_token
 from mcp_service_kit import BaseService
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from .auth import TOOL_SCOPES, client_name, scope_check
 from .backend.errors import BackendError, Category
@@ -31,6 +31,7 @@ from .backend.sse import MAX_WAIT_S
 from .config import AppConfig
 from .files.links import DownloadLinks, UploadLinks, url_safe_name
 from .files.transfer_routes import Spool, register_routes
+from .replies import output_schema
 from .tasks.common import Backend, TaskError
 from .tasks.times import at_offset
 
@@ -92,6 +93,7 @@ class ServiceContext:
             "curl": [
                 f"curl -T {shlex.quote(name)} {shlex.quote(url + '/')}" for name in file_names
             ],
+            "request": fields.model_dump(),
         }
 
     def download_link(
@@ -109,15 +111,17 @@ class ServiceContext:
             "expires_at": at_offset(ttl),
         }
 
-    def tool(self, mcp: FastMCP, **kwargs: Any) -> Callable[[F], Any]:
-        """`mcp.tool(...)` with the scope check of the tool's category."""
+    def tool(self, mcp: FastMCP, *, output: type[BaseModel], **kwargs: Any) -> Callable[[F], Any]:
+        """`mcp.tool(...)` with the scope check of the tool's category, advertising the schema of
+        `output`, the model its replies are built with (handlers return `ToolResult`, from which
+        FastMCP derives no schema)."""
 
         def decorator(fn: F) -> Any:
             scope = TOOL_SCOPES[fn.__name__]  # every tool has a scope, or this fails loudly
             if self.http:  # stdio trusts the local user
                 no_auth = not self.config.server.auth_enabled
                 kwargs.setdefault("auth", scope_check(scope, no_auth=no_auth))
-            return mcp.tool(**kwargs)(fn)
+            return mcp.tool(output_schema=output_schema(output), **kwargs)(fn)
 
         return decorator
 

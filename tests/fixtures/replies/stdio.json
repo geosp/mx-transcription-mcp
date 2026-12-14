@@ -1,0 +1,2751 @@
+{
+ "cancel_transcription.queued": {
+  "structured": {
+   "cancel_requested": true,
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000029 is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000029 as it is.",
+   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000029 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000029",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "b72c3bb51e930c7eba1e0e23a6cdd70ac06a4ffa98157d1abf0739121f5d9ef6",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "cancelled",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000029 is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000029 as it is.",
+  "tool": "cancel_transcription"
+ },
+ "cancel_transcription.too_late": {
+  "structured": {
+   "cancel_requested": true,
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000002b finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002b', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000002b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002b', format='srt'|'vtt'|'txt'|'json').",
+   "progress": 1.0,
+   "ref": "transcription:0000000000000000000000000000002b",
+   "result": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "segment_count": 12,
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "source": {
+    "duration_seconds": 60.0,
+    "filename": "talk.mp3",
+    "has_video": false,
+    "sha256": "4f51853ea3a8e2bf88f0131ed26dd4288fa7b2bfe5b2443b6834a258feca4a24",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "complete",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000002b finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002b', format='srt'|'vtt'|'txt'|'json').",
+  "tool": "cancel_transcription"
+ },
+ "cancel_transcription.waited_out": {
+  "structured": {
+   "cancel_requested": true,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "Cancellation requested; transcription:0000000000000000000000000000002f is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=30).",
+   "next_action": "Check it stopped with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=30).",
+   "options": {
+    "beam_size": 5
+   },
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000002f",
+   "source": {
+    "duration_seconds": null,
+    "filename": "slow.mp3",
+    "has_video": null,
+    "sha256": "18ebe04533d6dfed056536b5bb9fb1f3f269592169ecf331f01b15a38a6b9e90",
+    "size_bytes": 526
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "waited_out": true,
+   "word_timestamps": false
+  },
+  "text": "Cancellation requested; transcription:0000000000000000000000000000002f is queued (queued).\nNext action: Check it stopped with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=30).",
+  "tool": "cancel_transcription"
+ },
+ "configure_engines": {
+  "structured": {
+   "after": {
+    "default_engine": "faster-whisper",
+    "enabled_engines": [
+     "faster-whisper"
+    ],
+    "states": {
+     "english-only": "disabled",
+     "faster-whisper": "running"
+    }
+   },
+   "before": {
+    "default_engine": "faster-whisper",
+    "enabled_engines": [
+     "faster-whisper",
+     "english-only"
+    ],
+    "states": {
+     "english-only": "running",
+     "faster-whisper": "running"
+    }
+   },
+   "message": "Enabled: faster-whisper. Default: faster-whisper.\nNext action: Check engine state with describe_backend.",
+   "next_action": "Check engine state with describe_backend."
+  },
+  "text": "Enabled: faster-whisper. Default: faster-whisper.\nNext action: Check engine state with describe_backend.",
+  "tool": "configure_engines"
+ },
+ "configure_engines.both": {
+  "structured": {
+   "after": {
+    "default_engine": "faster-whisper",
+    "enabled_engines": [
+     "faster-whisper",
+     "english-only"
+    ],
+    "states": {
+     "english-only": "running",
+     "faster-whisper": "running"
+    }
+   },
+   "before": {
+    "default_engine": "faster-whisper",
+    "enabled_engines": [
+     "faster-whisper"
+    ],
+    "states": {
+     "english-only": "disabled",
+     "faster-whisper": "running"
+    }
+   },
+   "message": "Enabled: faster-whisper, english-only. Default: faster-whisper.\nNext action: Check engine state with describe_backend.",
+   "next_action": "Check engine state with describe_backend."
+  },
+  "text": "Enabled: faster-whisper, english-only. Default: faster-whisper.\nNext action: Check engine state with describe_backend.",
+  "tool": "configure_engines"
+ },
+ "delete_transcription": {
+  "structured": {
+   "deleted": "transcription:0000000000000000000000000000002d",
+   "message": "Deleted transcription:0000000000000000000000000000002d.\nNext action: Nothing more to do.",
+   "next_action": "Nothing more to do."
+  },
+  "text": "Deleted transcription:0000000000000000000000000000002d.\nNext action: Nothing more to do.",
+  "tool": "delete_transcription"
+ },
+ "describe_backend": {
+  "structured": {
+   "api_version": "v1",
+   "artifact_formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "default_engine": "faster-whisper",
+   "enabled_engines": [
+    "faster-whisper",
+    "english-only"
+   ],
+   "engines": [
+    {
+     "capabilities": {
+      "language_detection": false,
+      "languages": [
+       "en"
+      ],
+      "max_audio_seconds": null,
+      "options": {},
+      "progress_events": false,
+      "segment_timestamps": true,
+      "speaker_diarization": false,
+      "translation": false,
+      "word_timestamps": false
+     },
+     "capabilities_source": "engine",
+     "default": false,
+     "description": "english-only (fake)",
+     "enabled": true,
+     "health_error": null,
+     "model": "base",
+     "model_version": "rev-1",
+     "name": "english-only",
+     "state": "running"
+    },
+    {
+     "capabilities": {
+      "language_detection": true,
+      "languages": [
+       "de",
+       "en",
+       "es",
+       "fr",
+       "it",
+       "ja",
+       "pt",
+       "zh"
+      ],
+      "max_audio_seconds": null,
+      "options": {
+       "beam_size": {
+        "description": "Beam width.",
+        "maximum": 10.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       "initial_prompt": {
+        "description": "Context text.",
+        "max_length": 1000,
+        "type": "string"
+       },
+       "temperature": {
+        "description": "Temp.",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       "vad_filter": {
+        "description": "Skip non-speech.",
+        "type": "boolean"
+       }
+      },
+      "progress_events": true,
+      "segment_timestamps": true,
+      "speaker_diarization": false,
+      "translation": false,
+      "word_timestamps": true
+     },
+     "capabilities_source": "engine",
+     "default": true,
+     "description": "faster-whisper (fake)",
+     "enabled": true,
+     "health_error": null,
+     "model": "base",
+     "model_version": "rev-1",
+     "name": "faster-whisper",
+     "state": "running"
+    }
+   ],
+   "message": "mx-transcription 0.1.0 (API v1, transcript schema 1.0), ready.\nDefault engine faster-whisper; running: english-only, faster-whisper.\nUploads up to 52428800 bytes and 21600 s of media.\nNext action: Call transcribe_media with a file and, if needed, a language the engine supports.",
+   "next_action": "Call transcribe_media with a file and, if needed, a language the engine supports.",
+   "ready": {
+    "checks": {
+     "database": "ok",
+     "storage": "ok",
+     "temporal": "ok"
+    },
+    "status": "ready"
+   },
+   "server": {
+    "admin_tool": true,
+    "delete_tool": true,
+    "files": "local paths inside 1 configured root folder(s); artifacts saved under the output folder",
+    "max_wait_s": 60,
+    "shared_visibility": "every client of this server shares one backend key and sees every transcription",
+    "transcript_limits": {
+     "default_chars_per_reply": 6000,
+     "max_chars_per_reply": 20000,
+     "max_segments_per_reply": 200
+    },
+    "transport": "stdio"
+   },
+   "transcript_schema_version": "1.0",
+   "upload": {
+    "extensions": [
+     ".wav",
+     ".mp3",
+     ".flac",
+     ".ogg",
+     ".oga",
+     ".opus",
+     ".m4a",
+     ".aac",
+     ".mp4",
+     ".m4v",
+     ".mov",
+     ".webm",
+     ".mkv",
+     ".avi",
+     ".wma",
+     ".wmv",
+     ".aiff",
+     ".aif"
+    ],
+    "max_bytes": 52428800,
+    "max_duration_seconds": 21600.0
+   },
+   "version": "0.1.0"
+  },
+  "text": "mx-transcription 0.1.0 (API v1, transcript schema 1.0), ready.\nDefault engine faster-whisper; running: english-only, faster-whisper.\nUploads up to 52428800 bytes and 21600 s of media.\nNext action: Call transcribe_media with a file and, if needed, a language the engine supports.",
+  "tool": "describe_backend"
+ },
+ "describe_backend.unavailable_engine.unknown_readiness": {
+  "structured": {
+   "api_version": "v1",
+   "artifact_formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "default_engine": "faster-whisper",
+   "enabled_engines": [
+    "faster-whisper",
+    "english-only"
+   ],
+   "engines": [
+    {
+     "capabilities": {
+      "language_detection": false,
+      "languages": [
+       "en"
+      ],
+      "max_audio_seconds": null,
+      "options": {},
+      "progress_events": false,
+      "segment_timestamps": true,
+      "speaker_diarization": false,
+      "translation": false,
+      "word_timestamps": false
+     },
+     "capabilities_source": "declared",
+     "default": false,
+     "description": "english-only (fake)",
+     "enabled": true,
+     "health_error": "connect to <url> refused",
+     "model": null,
+     "model_version": null,
+     "name": "english-only",
+     "state": "unavailable"
+    },
+    {
+     "capabilities": {
+      "language_detection": true,
+      "languages": [
+       "de",
+       "en",
+       "es",
+       "fr",
+       "it",
+       "ja",
+       "pt",
+       "zh"
+      ],
+      "max_audio_seconds": null,
+      "options": {
+       "beam_size": {
+        "description": "Beam width.",
+        "maximum": 10.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       "initial_prompt": {
+        "description": "Context text.",
+        "max_length": 1000,
+        "type": "string"
+       },
+       "temperature": {
+        "description": "Temp.",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       "vad_filter": {
+        "description": "Skip non-speech.",
+        "type": "boolean"
+       }
+      },
+      "progress_events": true,
+      "segment_timestamps": true,
+      "speaker_diarization": false,
+      "translation": false,
+      "word_timestamps": true
+     },
+     "capabilities_source": "engine",
+     "default": true,
+     "description": "faster-whisper (fake)",
+     "enabled": true,
+     "health_error": null,
+     "model": "base",
+     "model_version": "rev-1",
+     "name": "faster-whisper",
+     "state": "running"
+    }
+   ],
+   "message": "mx-transcription 0.1.0 (API v1, transcript schema 1.0), unknown.\nDefault engine faster-whisper; running: faster-whisper.\nUploads up to 52428800 bytes and 21600 s of media.\nNext action: Call transcribe_media with a file and, if needed, a language the engine supports.",
+   "next_action": "Call transcribe_media with a file and, if needed, a language the engine supports.",
+   "ready": {
+    "checks": {},
+    "status": "unknown"
+   },
+   "server": {
+    "admin_tool": true,
+    "delete_tool": true,
+    "files": "local paths inside 1 configured root folder(s); artifacts saved under the output folder",
+    "max_wait_s": 60,
+    "shared_visibility": "every client of this server shares one backend key and sees every transcription",
+    "transcript_limits": {
+     "default_chars_per_reply": 6000,
+     "max_chars_per_reply": 20000,
+     "max_segments_per_reply": 200
+    },
+    "transport": "stdio"
+   },
+   "transcript_schema_version": "1.0",
+   "upload": {
+    "extensions": [
+     ".wav",
+     ".mp3",
+     ".flac",
+     ".ogg",
+     ".oga",
+     ".opus",
+     ".m4a",
+     ".aac",
+     ".mp4",
+     ".m4v",
+     ".mov",
+     ".webm",
+     ".mkv",
+     ".avi",
+     ".wma",
+     ".wmv",
+     ".aiff",
+     ".aif"
+    ],
+    "max_bytes": 52428800,
+    "max_duration_seconds": 21600.0
+   },
+   "version": "0.1.0"
+  },
+  "text": "mx-transcription 0.1.0 (API v1, transcript schema 1.0), unknown.\nDefault engine faster-whisper; running: faster-whisper.\nUploads up to 52428800 bytes and 21600 s of media.\nNext action: Call transcribe_media with a file and, if needed, a language the engine supports.",
+  "tool": "describe_backend"
+ },
+ "get_artifact.saved": {
+  "structured": {
+   "content_type": "application/x-subrip; charset=utf-8",
+   "format": "srt",
+   "message": "Saved srt of transcription:00000000000000000000000000000005 to <tmp>/out/talk-00000000.srt (930 bytes, SHA-256 verified).\nNext action: Give the user the path.",
+   "next_action": "Give the user the path.",
+   "path": "<tmp>/out/talk-00000000.srt",
+   "ref": "transcription:00000000000000000000000000000005",
+   "sha256": "9e6ab31e2c0ce2892e96621b83726b23ec384eca7ad2cff2d3a6344e2101f759",
+   "size_bytes": 930,
+   "verified": true
+  },
+  "text": "Saved srt of transcription:00000000000000000000000000000005 to <tmp>/out/talk-00000000.srt (930 bytes, SHA-256 verified).\nNext action: Give the user the path.",
+  "tool": "get_artifact"
+ },
+ "get_transcript.no_result": {
+  "structured": {
+   "chars": 519,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000f: language None, None s, None segments, None words.\nSegments 1-12 of 12 (0.0-59.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "segments",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "offset": 0,
+   "returned": 12,
+   "segments": [
+    {
+     "end_seconds": 4.5,
+     "index": 0,
+     "start_seconds": 0.0,
+     "text": "This is sentence number 1 of the recording."
+    },
+    {
+     "end_seconds": 9.5,
+     "index": 1,
+     "start_seconds": 5.0,
+     "text": "This is sentence number 2 of the recording."
+    },
+    {
+     "end_seconds": 14.5,
+     "index": 2,
+     "start_seconds": 10.0,
+     "text": "This is sentence number 3 of the recording."
+    },
+    {
+     "end_seconds": 19.5,
+     "index": 3,
+     "start_seconds": 15.0,
+     "text": "This is sentence number 4 of the recording."
+    },
+    {
+     "end_seconds": 24.5,
+     "index": 4,
+     "start_seconds": 20.0,
+     "text": "This is sentence number 5 of the recording."
+    },
+    {
+     "end_seconds": 29.5,
+     "index": 5,
+     "start_seconds": 25.0,
+     "text": "This is sentence number 6 of the recording."
+    },
+    {
+     "end_seconds": 34.5,
+     "index": 6,
+     "start_seconds": 30.0,
+     "text": "This is sentence number 7 of the recording."
+    },
+    {
+     "end_seconds": 39.5,
+     "index": 7,
+     "start_seconds": 35.0,
+     "text": "This is sentence number 8 of the recording."
+    },
+    {
+     "end_seconds": 44.5,
+     "index": 8,
+     "start_seconds": 40.0,
+     "text": "This is sentence number 9 of the recording."
+    },
+    {
+     "end_seconds": 49.5,
+     "index": 9,
+     "start_seconds": 45.0,
+     "text": "This is sentence number 10 of the recording."
+    },
+    {
+     "end_seconds": 54.5,
+     "index": 10,
+     "start_seconds": 50.0,
+     "text": "This is sentence number 11 of the recording."
+    },
+    {
+     "end_seconds": 59.5,
+     "index": 11,
+     "start_seconds": 55.0,
+     "text": "This is sentence number 12 of the recording."
+    }
+   ],
+   "summary": {
+    "ref": "transcription:0000000000000000000000000000000f",
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    }
+   },
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000f: language None, None s, None segments, None words.\nSegments 1-12 of 12 (0.0-59.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.empty_range": {
+  "structured": {
+   "chars": 0,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nNo segments in this range.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "segments",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "offset": 0,
+   "returned": 0,
+   "segments": [],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "time_range": {
+    "end_seconds": null,
+    "start_seconds": 1000.0
+   },
+   "total_segments": 0
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nNo segments in this range.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.first": {
+  "structured": {
+   "chars": 215,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-5 of 12 (0.0-24.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjo1LCJuIjo1fQ').",
+   "mode": "segments",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjo1LCJuIjo1fQ').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjo1LCJuIjo1fQ",
+   "offset": 0,
+   "returned": 5,
+   "segments": [
+    {
+     "end_seconds": 4.5,
+     "index": 0,
+     "start_seconds": 0.0,
+     "text": "This is sentence number 1 of the recording."
+    },
+    {
+     "end_seconds": 9.5,
+     "index": 1,
+     "start_seconds": 5.0,
+     "text": "This is sentence number 2 of the recording."
+    },
+    {
+     "end_seconds": 14.5,
+     "index": 2,
+     "start_seconds": 10.0,
+     "text": "This is sentence number 3 of the recording."
+    },
+    {
+     "end_seconds": 19.5,
+     "index": 3,
+     "start_seconds": 15.0,
+     "text": "This is sentence number 4 of the recording."
+    },
+    {
+     "end_seconds": 24.5,
+     "index": 4,
+     "start_seconds": 20.0,
+     "text": "This is sentence number 5 of the recording."
+    }
+   ],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-5 of 12 (0.0-24.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjo1LCJuIjo1fQ').",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.last": {
+  "structured": {
+   "chars": 88,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 11-12 of 12 (50.0-59.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "segments",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "offset": 10,
+   "returned": 2,
+   "segments": [
+    {
+     "end_seconds": 54.5,
+     "index": 10,
+     "start_seconds": 50.0,
+     "text": "This is sentence number 11 of the recording."
+    },
+    {
+     "end_seconds": 59.5,
+     "index": 11,
+     "start_seconds": 55.0,
+     "text": "This is sentence number 12 of the recording."
+    }
+   ],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 11-12 of 12 (50.0-59.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.middle": {
+  "structured": {
+   "chars": 216,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 6-10 of 12 (25.0-49.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjoxMCwibiI6NX0').",
+   "mode": "segments",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjoxMCwibiI6NX0').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjoxMCwibiI6NX0",
+   "offset": 5,
+   "returned": 5,
+   "segments": [
+    {
+     "end_seconds": 29.5,
+     "index": 5,
+     "start_seconds": 25.0,
+     "text": "This is sentence number 6 of the recording."
+    },
+    {
+     "end_seconds": 34.5,
+     "index": 6,
+     "start_seconds": 30.0,
+     "text": "This is sentence number 7 of the recording."
+    },
+    {
+     "end_seconds": 39.5,
+     "index": 7,
+     "start_seconds": 35.0,
+     "text": "This is sentence number 8 of the recording."
+    },
+    {
+     "end_seconds": 44.5,
+     "index": 8,
+     "start_seconds": 40.0,
+     "text": "This is sentence number 9 of the recording."
+    },
+    {
+     "end_seconds": 49.5,
+     "index": 9,
+     "start_seconds": 45.0,
+     "text": "This is sentence number 10 of the recording."
+    }
+   ],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 6-10 of 12 (25.0-49.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoic2VnbWVudHMiLCJvIjoxMCwibiI6NX0').",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.speakers": {
+  "structured": {
+   "chars": 86,
+   "max_chars": 6000,
+   "message": "transcription:00000000000000000000000000000032: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "segments",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "offset": 0,
+   "returned": 2,
+   "segments": [
+    {
+     "end_seconds": 4.5,
+     "index": 0,
+     "speaker": "SPEAKER_00",
+     "start_seconds": 0.0,
+     "text": "This is sentence number 1 of the recording."
+    },
+    {
+     "end_seconds": 9.5,
+     "index": 1,
+     "speaker": "SPEAKER_01",
+     "start_seconds": 5.0,
+     "text": "This is sentence number 2 of the recording."
+    }
+   ],
+   "summary": {
+    "character_count": 87,
+    "duration_seconds": 10.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:00000000000000000000000000000032",
+    "segment_count": 2,
+    "source": {
+     "duration_seconds": 10.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 16
+   },
+   "total_segments": 2
+  },
+  "text": "transcription:00000000000000000000000000000032: language en, 10.0 s, 2 segments, 16 words.\nSegments 1-2 of 2 (0.0-9.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.time_range": {
+  "structured": {
+   "chars": 86,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-2 of 2 (10.0-19.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "segments",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "offset": 0,
+   "returned": 2,
+   "segments": [
+    {
+     "end_seconds": 14.5,
+     "index": 2,
+     "start_seconds": 10.0,
+     "text": "This is sentence number 3 of the recording."
+    },
+    {
+     "end_seconds": 19.5,
+     "index": 3,
+     "start_seconds": 15.0,
+     "text": "This is sentence number 4 of the recording."
+    }
+   ],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "time_range": {
+    "end_seconds": 20.0,
+    "start_seconds": 10.0
+   },
+   "total_segments": 2
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-2 of 2 (10.0-19.5 s) are in `segments`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.segments.words": {
+  "structured": {
+   "chars": 726,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000b: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-2 of 12 (0.0-9.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000b', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGIiLCJtIjoic2VnbWVudHMiLCJvIjoyLCJ3Ijp0cnVlLCJuIjoyfQ').",
+   "mode": "segments",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000b', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGIiLCJtIjoic2VnbWVudHMiLCJvIjoyLCJ3Ijp0cnVlLCJuIjoyfQ').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGIiLCJtIjoic2VnbWVudHMiLCJvIjoyLCJ3Ijp0cnVlLCJuIjoyfQ",
+   "offset": 0,
+   "returned": 2,
+   "segments": [
+    {
+     "end_seconds": 4.5,
+     "index": 0,
+     "start_seconds": 0.0,
+     "text": "This is sentence number 1 of the recording.",
+     "words": [
+      {
+       "end_seconds": 0.4,
+       "probability": 0.9,
+       "start_seconds": 0.0,
+       "text": "This"
+      },
+      {
+       "end_seconds": 0.85,
+       "probability": 0.9,
+       "start_seconds": 0.45,
+       "text": "is"
+      },
+      {
+       "end_seconds": 1.3,
+       "probability": 0.9,
+       "start_seconds": 0.9,
+       "text": "sentence"
+      },
+      {
+       "end_seconds": 1.75,
+       "probability": 0.9,
+       "start_seconds": 1.35,
+       "text": "number"
+      },
+      {
+       "end_seconds": 2.2,
+       "probability": 0.9,
+       "start_seconds": 1.8,
+       "text": "1"
+      },
+      {
+       "end_seconds": 2.65,
+       "probability": 0.9,
+       "start_seconds": 2.25,
+       "text": "of"
+      },
+      {
+       "end_seconds": 3.1,
+       "probability": 0.9,
+       "start_seconds": 2.7,
+       "text": "the"
+      },
+      {
+       "end_seconds": 3.55,
+       "probability": 0.9,
+       "start_seconds": 3.15,
+       "text": "recording."
+      }
+     ]
+    },
+    {
+     "end_seconds": 9.5,
+     "index": 1,
+     "start_seconds": 5.0,
+     "text": "This is sentence number 2 of the recording.",
+     "words": [
+      {
+       "end_seconds": 5.4,
+       "probability": 0.9,
+       "start_seconds": 5.0,
+       "text": "This"
+      },
+      {
+       "end_seconds": 5.85,
+       "probability": 0.9,
+       "start_seconds": 5.45,
+       "text": "is"
+      },
+      {
+       "end_seconds": 6.3,
+       "probability": 0.9,
+       "start_seconds": 5.9,
+       "text": "sentence"
+      },
+      {
+       "end_seconds": 6.75,
+       "probability": 0.9,
+       "start_seconds": 6.35,
+       "text": "number"
+      },
+      {
+       "end_seconds": 7.2,
+       "probability": 0.9,
+       "start_seconds": 6.8,
+       "text": "2"
+      },
+      {
+       "end_seconds": 7.65,
+       "probability": 0.9,
+       "start_seconds": 7.25,
+       "text": "of"
+      },
+      {
+       "end_seconds": 8.1,
+       "probability": 0.9,
+       "start_seconds": 7.7,
+       "text": "the"
+      },
+      {
+       "end_seconds": 8.55,
+       "probability": 0.9,
+       "start_seconds": 8.15,
+       "text": "recording."
+      }
+     ]
+    }
+   ],
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "present"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_source": "requested",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000b",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000b: language en, 60.0 s, 12 segments, 96 words.\nSegments 1-2 of 12 (0.0-9.5 s) are in `segments`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000b', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGIiLCJtIjoic2VnbWVudHMiLCJvIjoyLCJ3Ijp0cnVlLCJuIjoyfQ').",
+  "tool": "get_transcript"
+ },
+ "get_transcript.text.cut_inside_segment": {
+  "structured": {
+   "char_end": 199,
+   "char_start": 0,
+   "chars": 199,
+   "end_seconds": 4.5,
+   "max_chars": 200,
+   "message": "transcription:00000000000000000000000000000027: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:00000000000000000000000000000027', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjciLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+   "mode": "text",
+   "next_action": "For the next piece call get_transcript(ref='transcription:00000000000000000000000000000027', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjciLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjciLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ",
+   "start_seconds": 0.0,
+   "summary": {
+    "character_count": 1205,
+    "duration_seconds": 10.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:00000000000000000000000000000027",
+    "segment_count": 2,
+    "source": {
+     "duration_seconds": 10.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 242
+   },
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+   "total_segments": 2
+  },
+  "text": "transcription:00000000000000000000000000000027: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:00000000000000000000000000000027', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjciLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+  "tool": "get_transcript"
+ },
+ "get_transcript.text.empty_range": {
+  "structured": {
+   "char_end": null,
+   "char_start": null,
+   "chars": 0,
+   "end_seconds": null,
+   "max_chars": 6000,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n0 characters of text (None-None s) are in `text`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "text",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "start_seconds": null,
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "text": "",
+   "time_range": {
+    "end_seconds": null,
+    "start_seconds": 1000.0
+   },
+   "total_segments": 0
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n0 characters of text (None-None s) are in `text`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.text.first": {
+  "structured": {
+   "char_end": 199,
+   "char_start": 0,
+   "chars": 199,
+   "end_seconds": 24.5,
+   "max_chars": 200,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n199 characters of text (0.0-24.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjQsImsiOjIzLCJjIjoyMDB9').",
+   "mode": "text",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjQsImsiOjIzLCJjIjoyMDB9').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjQsImsiOjIzLCJjIjoyMDB9",
+   "start_seconds": 0.0,
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "text": "This is sentence number 1 of the recording. This is sentence number 2 of the recording. This is sentence number 3 of the recording. This is sentence number 4 of the recording. This is sentence number",
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n199 characters of text (0.0-24.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjQsImsiOjIzLCJjIjoyMDB9').",
+  "tool": "get_transcript"
+ },
+ "get_transcript.text.last": {
+  "structured": {
+   "char_end": 530,
+   "char_start": 399,
+   "chars": 131,
+   "end_seconds": 59.5,
+   "max_chars": 200,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n131 characters of text (45.0-59.5 s) are in `text`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "mode": "text",
+   "next_action": "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+   "start_seconds": 45.0,
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "text": "s is sentence number 10 of the recording. This is sentence number 11 of the recording. This is sentence number 12 of the recording.",
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n131 characters of text (45.0-59.5 s) are in `text`.\nNext action: That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') if the user wants one.",
+  "tool": "get_transcript"
+ },
+ "get_transcript.text.middle": {
+  "structured": {
+   "char_end": 399,
+   "char_start": 199,
+   "chars": 200,
+   "end_seconds": 49.5,
+   "max_chars": 200,
+   "message": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n200 characters of text (20.0-49.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjksImsiOjMsImMiOjIwMH0').",
+   "mode": "text",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjksImsiOjMsImMiOjIwMH0').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjksImsiOjMsImMiOjIwMH0",
+   "start_seconds": 20.0,
+   "summary": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "ref": "transcription:0000000000000000000000000000000d",
+    "segment_count": 12,
+    "source": {
+     "duration_seconds": 60.0,
+     "filename": "talk.mp3",
+     "has_video": false
+    },
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "text": " 5 of the recording. This is sentence number 6 of the recording. This is sentence number 7 of the recording. This is sentence number 8 of the recording. This is sentence number 9 of the recording. Thi",
+   "total_segments": 12
+  },
+  "text": "transcription:0000000000000000000000000000000d: language en, 60.0 s, 12 segments, 96 words.\n200 characters of text (20.0-49.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000000d', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJtIjoidGV4dCIsIm8iOjksImsiOjMsImMiOjIwMH0').",
+  "tool": "get_transcript"
+ },
+ "get_work_status.cancelled": {
+  "structured": {
+   "cancel_requested": true,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000023: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000023 as it is.",
+   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000023 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000023",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "029f499556869bcf889db5b64099c660aa6c1005205d01212848361d5bea19f6",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "cancelled",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000023: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000023 as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.complete": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000000d: complete. Language en, 12 segments, 60.0 s.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000d'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000d', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000000d'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000d', format='srt'|'vtt'|'txt'|'json').",
+   "progress": 1.0,
+   "ref": "transcription:0000000000000000000000000000000d",
+   "result": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "segment_count": 12,
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "source": {
+    "duration_seconds": 60.0,
+    "filename": "talk.mp3",
+    "has_video": false,
+    "sha256": "8790e6a3c926148ca4d13625d05c5cab5c62bee687c9f03f98db86479adbff33",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "complete",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000000d: complete. Language en, 12 segments, 60.0 s.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000d'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000d', format='srt'|'vtt'|'txt'|'json').",
+  "tool": "get_work_status"
+ },
+ "get_work_status.complete.no_result": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000000f: complete.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000f'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000f', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000000f'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000f', format='srt'|'vtt'|'txt'|'json').",
+   "progress": 1.0,
+   "ref": "transcription:0000000000000000000000000000000f",
+   "source": {
+    "duration_seconds": 60.0,
+    "filename": "talk.mp3",
+    "has_video": false,
+    "sha256": "9b62c6b97a1560cf58f063619a4a9ba89629d0eb1f0e1fbf1517fd2a06923996",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "complete",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000000f: complete.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000f'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000f', format='srt'|'vtt'|'txt'|'json').",
+  "tool": "get_work_status"
+ },
+ "get_work_status.complete.words": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "en",
+   "message": "transcription:0000000000000000000000000000000b: complete. Language en, 12 segments, 60.0 s.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000b', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000000b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000b', format='srt'|'vtt'|'txt'|'json').",
+   "progress": 1.0,
+   "ref": "transcription:0000000000000000000000000000000b",
+   "result": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "present"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_source": "requested",
+    "model": "base",
+    "model_version": "rev-1",
+    "segment_count": 12,
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "source": {
+    "duration_seconds": 60.0,
+    "filename": "talk.mp3",
+    "has_video": false,
+    "sha256": "de5f970497218f6ae4440aaa5498e718d8d00738d9d5a64b590a97e48b476745",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "complete",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": true
+  },
+  "text": "transcription:0000000000000000000000000000000b: complete. Language en, 12 segments, 60.0 s.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000000b'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000000b', format='srt'|'vtt'|'txt'|'json').",
+  "tool": "get_work_status"
+ },
+ "get_work_status.deleted": {
+  "structured": {
+   "checked_at": "<time>",
+   "message": "transcription:00000000000000000000000000000025: deleted.\nNext action: The transcription was deleted.",
+   "next_action": "The transcription was deleted.",
+   "ref": "transcription:00000000000000000000000000000025",
+   "status": "deleted",
+   "waited_out": false
+  },
+  "text": "transcription:00000000000000000000000000000025: deleted.\nNext action: The transcription was deleted.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.engine_invalid_response": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "engine_invalid_response",
+    "message": "engine_invalid_response happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000001b: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001b as it is.",
+   "next_action": "The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001b as it is.",
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000001b",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "7140a486dce4b9b7c269587960cc3c9ec6300679c3e14b37a13d3d0d7f0d09e2",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000001b: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001b as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.engine_rejected": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "engine_rejected",
+    "message": "engine_rejected happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000015: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
+   "next_action": "The engine refused the request. Read the message, change the language or options, and submit again.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000015",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "2ded9e32c156224d8ba9eeb7b5abb6804b0ee15c8882c99166d6a626c7134522",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000015: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.engine_timeout": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "engine_timeout",
+    "message": "engine_timeout happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000019: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000019 as it is.",
+   "next_action": "The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000019 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000019",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "322d3a3f1c307cdeede9d430387a591d0f54e5f3e8b3a01c1b5bbcd6ffbf6f30",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000019: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000019 as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.engine_unavailable": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "engine_unavailable",
+    "message": "engine_unavailable happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000017: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000017 as it is.",
+   "next_action": "The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000017 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000017",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "7b5c86db14c079007a6fe872561363a9b5d74c0debb399dd11ced406f136ebe3",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000017: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000017 as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.internal_error": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "internal_error",
+    "message": "internal_error happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000021: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000021 as it is.",
+   "next_action": "The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000021 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000021",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "9da39f230cd762e13fc0c550603d13b3780f061d4c9da139242d32fa07bd0780",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000021: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000021 as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.media_invalid": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "media_invalid",
+    "message": "media_invalid happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000011: failed. Error media_invalid: media_invalid happened.\nNext action: The file isn't readable audio or video. Check that it plays, or convert it, then submit the fixed file; resubmitting the same bytes fails the same way.",
+   "next_action": "The file isn't readable audio or video. Check that it plays, or convert it, then submit the fixed file; resubmitting the same bytes fails the same way.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000011",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "18d4e30c91891364971da187b832c132194de877fb9011576799d63fccf89e6b",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000011: failed. Error media_invalid: media_invalid happened.\nNext action: The file isn't readable audio or video. Check that it plays, or convert it, then submit the fixed file; resubmitting the same bytes fails the same way.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.media_too_long": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "media_too_long",
+    "message": "media_too_long happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000013: failed. Error media_too_long: media_too_long happened.\nNext action: The media is longer than the backend allows (describe_backend: upload.max_duration_seconds). Split it, then submit the parts.",
+   "next_action": "The media is longer than the backend allows (describe_backend: upload.max_duration_seconds). Split it, then submit the parts.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000013",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "9dc47c7ba7b35c04d8e08a9f28661ef72cf1995740ad794231720c2b6b1bf279",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000013: failed. Error media_too_long: media_too_long happened.\nNext action: The media is longer than the backend allows (describe_backend: upload.max_duration_seconds). Split it, then submit the parts.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.transcript_invalid": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "transcript_invalid",
+    "message": "transcript_invalid happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000001d: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001d as it is.",
+   "next_action": "The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001d as it is.",
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000001d",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "fd20ed9f5fd0c6a4cdc41be2d1cf13bcf232dad6f7cba06d072a98724316c0b0",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000001d: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001d as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.failed.workflow_lost": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "workflow_lost",
+    "message": "workflow_lost happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000001f: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001f as it is.",
+   "next_action": "The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001f as it is.",
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000001f",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "7b92cc3c197055b03168aed6123396c7fe03fab5acd47d44e8a07f3a4391e123",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000001f: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001f as it is.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.not_found": {
+  "structured": {
+   "checked_at": "<time>",
+   "message": "transcription:ffffffffffffffffffffffffffffffff: not_found.\nNext action: The backend has no such transcription: it was deleted, or the ref is wrong. list_transcriptions shows the ones it has.",
+   "next_action": "The backend has no such transcription: it was deleted, or the ref is wrong. list_transcriptions shows the ones it has.",
+   "ref": "transcription:ffffffffffffffffffffffffffffffff",
+   "status": "not_found",
+   "waited_out": false
+  },
+  "text": "transcription:ffffffffffffffffffffffffffffffff: not_found.\nNext action: The backend has no such transcription: it was deleted, or the ref is wrong. list_transcriptions shows the ones it has.",
+  "tool": "get_work_status"
+ },
+ "get_work_status.queued": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000007: queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000007",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "14f698f8f65661951e5997f6644414e9e8ca59081210d8819c2f09dc11532a7e",
+    "size_bytes": 282
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000007: queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+  "tool": "get_work_status"
+ },
+ "get_work_status.running": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000009: running (transcribing, 50%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000009', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000009', wait_s=60).",
+   "progress": 0.5,
+   "progress_detail": {
+    "processed_seconds": 30,
+    "total_seconds": 60.0
+   },
+   "ref": "transcription:00000000000000000000000000000009",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "58815367fee369c57a68c05efd4dba2abd30de1e279acc96d049cf34f4fb1852",
+    "size_bytes": 282
+   },
+   "stage": "transcribing",
+   "status": "running",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000009: running (transcribing, 50%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000009', wait_s=60).",
+  "tool": "get_work_status"
+ },
+ "get_work_status.waited_out": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000007: queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000007",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "14f698f8f65661951e5997f6644414e9e8ca59081210d8819c2f09dc11532a7e",
+    "size_bytes": 282
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "waited_out": true,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000007: queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000007', wait_s=60).",
+  "tool": "get_work_status"
+ },
+ "list_transcriptions.failed": {
+  "structured": {
+   "items": [
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "internal_error",
+      "message": "internal_error happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000021",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "workflow_lost",
+      "message": "workflow_lost happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:0000000000000000000000000000001f",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "transcript_invalid",
+      "message": "transcript_invalid happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:0000000000000000000000000000001d",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    }
+   ],
+   "limit": 3,
+   "message": "3 of 10 transcription(s).\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\ntranscription:0000000000000000000000000000001f: failed (talk.mp3)\ntranscription:0000000000000000000000000000001d: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
+   "next_action": "Call list_transcriptions(offset=3) for more.",
+   "next_offset": 3,
+   "offset": 0,
+   "total": 10
+  },
+  "text": "3 of 10 transcription(s).\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\ntranscription:0000000000000000000000000000001f: failed (talk.mp3)\ntranscription:0000000000000000000000000000001d: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
+  "tool": "list_transcriptions"
+ },
+ "list_transcriptions.first_page": {
+  "structured": {
+   "items": [
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000023",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "cancelled"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "internal_error",
+      "message": "internal_error happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000021",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    }
+   ],
+   "limit": 2,
+   "message": "2 of 19 transcription(s).\ntranscription:00000000000000000000000000000023: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
+   "next_action": "Call list_transcriptions(offset=2) for more.",
+   "next_offset": 2,
+   "offset": 0,
+   "total": 19
+  },
+  "text": "2 of 19 transcription(s).\ntranscription:00000000000000000000000000000023: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
+  "tool": "list_transcriptions"
+ },
+ "list_transcriptions.last_page": {
+  "structured": {
+   "items": [
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000023",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "cancelled"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "internal_error",
+      "message": "internal_error happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000021",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "workflow_lost",
+      "message": "workflow_lost happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:0000000000000000000000000000001f",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "transcript_invalid",
+      "message": "transcript_invalid happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:0000000000000000000000000000001d",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "engine_invalid_response",
+      "message": "engine_invalid_response happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:0000000000000000000000000000001b",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "engine_timeout",
+      "message": "engine_timeout happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000019",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "engine_unavailable",
+      "message": "engine_unavailable happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000017",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "engine_rejected",
+      "message": "engine_rejected happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000015",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "media_too_long",
+      "message": "media_too_long happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000013",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "media_invalid",
+      "message": "media_invalid happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000011",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 1.0,
+     "ref": "transcription:0000000000000000000000000000000f",
+     "source": {
+      "duration_seconds": 60.0,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "complete"
+    },
+    {
+     "created_at": "<time>",
+     "detected_language": "en",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 1.0,
+     "ref": "transcription:0000000000000000000000000000000d",
+     "source": {
+      "duration_seconds": 60.0,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "complete"
+    },
+    {
+     "created_at": "<time>",
+     "detected_language": "en",
+     "engine": "faster-whisper",
+     "language": "en",
+     "progress": 1.0,
+     "ref": "transcription:0000000000000000000000000000000b",
+     "source": {
+      "duration_seconds": 60.0,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "complete"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 0.5,
+     "ref": "transcription:00000000000000000000000000000009",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "transcribing",
+     "status": "running"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000007",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "queued",
+     "status": "queued"
+    },
+    {
+     "created_at": "<time>",
+     "detected_language": "en",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 1.0,
+     "ref": "transcription:00000000000000000000000000000005",
+     "source": {
+      "duration_seconds": 60.0,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "complete"
+    },
+    {
+     "created_at": "<time>",
+     "detected_language": "en",
+     "engine": "faster-whisper",
+     "language": "auto",
+     "progress": 1.0,
+     "ref": "transcription:00000000000000000000000000000003",
+     "source": {
+      "duration_seconds": 60.0,
+      "filename": "waited.mp4",
+      "size_bytes": 527
+     },
+     "stage": "done",
+     "status": "complete"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "language": "es",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000002",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 778
+     },
+     "stage": "queued",
+     "status": "queued"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "engine_timeout",
+      "message": "the engine took too long"
+     },
+     "language": "es",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000001",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 778
+     },
+     "stage": "done",
+     "status": "failed"
+    }
+   ],
+   "limit": 50,
+   "message": "19 of 19 transcription(s).\ntranscription:00000000000000000000000000000023: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\ntranscription:0000000000000000000000000000001f: failed (talk.mp3)\ntranscription:0000000000000000000000000000001d: failed (talk.mp3)\ntranscription:0000000000000000000000000000001b: failed (talk.mp3)\ntranscription:00000000000000000000000000000019: failed (talk.mp3)\ntranscription:00000000000000000000000000000017: failed (talk.mp3)\ntranscription:00000000000000000000000000000015: failed (talk.mp3)\ntranscription:00000000000000000000000000000013: failed (talk.mp3)\ntranscription:00000000000000000000000000000011: failed (talk.mp3)\ntranscription:0000000000000000000000000000000f: complete (talk.mp3)\ntranscription:0000000000000000000000000000000d: complete (talk.mp3)\ntranscription:0000000000000000000000000000000b: complete (talk.mp3)\ntranscription:00000000000000000000000000000009: running (talk.mp3)\ntranscription:00000000000000000000000000000007: queued (talk.mp3)\ntranscription:00000000000000000000000000000005: complete (talk.mp3)\ntranscription:00000000000000000000000000000003: complete (waited.mp4)\ntranscription:00000000000000000000000000000002: queued (talk.mp3)\ntranscription:00000000000000000000000000000001: failed (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
+   "next_action": "Follow one with get_work_status(ref) or read it with get_transcript(ref).",
+   "next_offset": null,
+   "offset": 0,
+   "total": 19
+  },
+  "text": "19 of 19 transcription(s).\ntranscription:00000000000000000000000000000023: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000021: failed (talk.mp3)\ntranscription:0000000000000000000000000000001f: failed (talk.mp3)\ntranscription:0000000000000000000000000000001d: failed (talk.mp3)\ntranscription:0000000000000000000000000000001b: failed (talk.mp3)\ntranscription:00000000000000000000000000000019: failed (talk.mp3)\ntranscription:00000000000000000000000000000017: failed (talk.mp3)\ntranscription:00000000000000000000000000000015: failed (talk.mp3)\ntranscription:00000000000000000000000000000013: failed (talk.mp3)\ntranscription:00000000000000000000000000000011: failed (talk.mp3)\ntranscription:0000000000000000000000000000000f: complete (talk.mp3)\ntranscription:0000000000000000000000000000000d: complete (talk.mp3)\ntranscription:0000000000000000000000000000000b: complete (talk.mp3)\ntranscription:00000000000000000000000000000009: running (talk.mp3)\ntranscription:00000000000000000000000000000007: queued (talk.mp3)\ntranscription:00000000000000000000000000000005: complete (talk.mp3)\ntranscription:00000000000000000000000000000003: complete (waited.mp4)\ntranscription:00000000000000000000000000000002: queued (talk.mp3)\ntranscription:00000000000000000000000000000001: failed (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
+  "tool": "list_transcriptions"
+ },
+ "transcribe_media.failed_identical": {
+  "structured": {
+   "cancel_requested": false,
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "engine_timeout",
+    "message": "the engine took too long"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "es",
+   "message": "transcription:00000000000000000000000000000001: an identical earlier transcription, failed. Error engine_timeout: the engine took too long.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000001 as it is.",
+   "next_action": "The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000001 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000001",
+   "replayed": false,
+   "reused": true,
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "1530fa6130b24a3ae0abc24b13e5a1398377f3fdac3182d303f0330cd119503b",
+    "size_bytes": 778
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "uploads": 0,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000001: an identical earlier transcription, failed. Error engine_timeout: the engine took too long.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000001 as it is.",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.options.waited_out": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000002f: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+   "options": {
+    "beam_size": 5
+   },
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000002f",
+   "replayed": false,
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": "slow.mp3",
+    "has_video": null,
+    "sha256": "18ebe04533d6dfed056536b5bb9fb1f3f269592169ecf331f01b15a38a6b9e90",
+    "size_bytes": 526
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": true,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000002f: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.replayed": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:0000000000000000000000000000002e: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:0000000000000000000000000000002e",
+   "replayed": true,
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": "again.mp3",
+    "has_video": null,
+    "sha256": "0d94499448ea9a8cdb8837ea29992fd7ed16a56d8b8fa8bd984ee33542818959",
+    "size_bytes": 527
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:0000000000000000000000000000002e: the original transcription (the backend recognised the request), queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.resubmitted": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "es",
+   "message": "transcription:00000000000000000000000000000002: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000002', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000002', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000002",
+   "replayed": false,
+   "resubmitted_after": "transcription:00000000000000000000000000000001",
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "1530fa6130b24a3ae0abc24b13e5a1398377f3fdac3182d303f0330cd119503b",
+    "size_bytes": 778
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000002: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000002', wait_s=60).",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.reused": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "es",
+   "message": "transcription:00000000000000000000000000000001: an identical earlier transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000001",
+   "replayed": false,
+   "reused": true,
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "1530fa6130b24a3ae0abc24b13e5a1398377f3fdac3182d303f0330cd119503b",
+    "size_bytes": 778
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 0,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000001: an identical earlier transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.submitted": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "es",
+   "message": "transcription:00000000000000000000000000000001: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000001",
+   "replayed": false,
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "1530fa6130b24a3ae0abc24b13e5a1398377f3fdac3182d303f0330cd119503b",
+    "size_bytes": 778
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000001: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.waited": {
+  "structured": {
+   "cancel_requested": false,
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000003: a new transcription, complete.\nNext action: Read it with get_transcript(ref='transcription:00000000000000000000000000000003'), or save a file with get_artifact(ref='transcription:00000000000000000000000000000003', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:00000000000000000000000000000003'), or save a file with get_artifact(ref='transcription:00000000000000000000000000000003', format='srt'|'vtt'|'txt'|'json').",
+   "progress": 1.0,
+   "ref": "transcription:00000000000000000000000000000003",
+   "replayed": false,
+   "result": {
+    "character_count": 530,
+    "duration_seconds": 60.0,
+    "engine": "faster-whisper",
+    "features": {
+     "segment_timestamps": "present",
+     "speaker_labels": "unsupported",
+     "word_timestamps": "not_requested"
+    },
+    "inference_seconds": 1.5,
+    "language": "en",
+    "language_probability": 0.98,
+    "language_source": "detected",
+    "model": "base",
+    "model_version": "rev-1",
+    "segment_count": 12,
+    "warning_count": 1,
+    "warnings": [
+     "the final segment ends 0.4 s after the audio"
+    ],
+    "word_count": 96
+   },
+   "reused": false,
+   "source": {
+    "duration_seconds": 60.0,
+    "filename": "waited.mp4",
+    "has_video": true,
+    "sha256": "4ef60e9b1c017b5ec33904d851007df020796aa01412c97af1970f931baf33d9",
+    "size_bytes": 527
+   },
+   "stage": "done",
+   "status": "complete",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000003: a new transcription, complete.\nNext action: Read it with get_transcript(ref='transcription:00000000000000000000000000000003'), or save a file with get_artifact(ref='transcription:00000000000000000000000000000003', format='srt'|'vtt'|'txt'|'json').",
+  "tool": "transcribe_media"
+ },
+ "transcribe_media.warnings": {
+  "structured": {
+   "cancel_requested": false,
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000030: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000030', wait_s=60).",
+   "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000030', wait_s=60).",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000030",
+   "replayed": false,
+   "reused": false,
+   "source": {
+    "duration_seconds": null,
+    "filename": "changing.mp3",
+    "has_video": null,
+    "sha256": "d83e62572b0392d8f5aac72fbe181c5edb772371f40c05df6a7a12857177183c",
+    "size_bytes": 530
+   },
+   "stage": "queued",
+   "status": "queued",
+   "updated_at": "<time>",
+   "uploads": 1,
+   "waited_out": false,
+   "warnings": [
+    "the file changed between hashing and uploading; the backend has the bytes that were sent"
+   ],
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000030: a new transcription, queued (queued, 0%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000030', wait_s=60).",
+  "tool": "transcribe_media"
+ }
+}

@@ -9,7 +9,8 @@ from fastmcp.tools import ToolResult
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
-from ...results import reply, tool_errors
+from ...replies import GetTranscriptReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.transcripts import (
     DEFAULT_CHARS,
@@ -24,6 +25,7 @@ from ...tasks.transcripts import get_transcript as read
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
+        output=GetTranscriptReply,
         annotations=ToolAnnotations(
             read_only_hint=True, idempotent_hint=True, open_world_hint=False
         ),
@@ -79,7 +81,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         max_chars. When there is more, next_cursor continues it. Read the text to summarize,
         quote or answer questions yourself; this server does no analysis.
         """
-        with tool_errors("get_transcript"):
+        with tool_errors("get_transcript") as call:
             async with context.backend.session() as api:
                 result = await read(
                     api,
@@ -93,35 +95,37 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                     max_chars=max_chars,
                     cursor=cursor,
                 )
-        summary = result["summary"]
-        lines = [
-            f"{summary['ref']}: language {summary.get('language')}, "
-            f"{summary.get('duration_seconds')} s, {summary.get('segment_count')} segments, "
-            f"{summary.get('word_count')} words."
-        ]
-        if result["mode"] == "segments":
-            if result["returned"]:
-                first, last = result["segments"][0], result["segments"][-1]
+            summary = result["summary"]
+            lines = [
+                f"{summary['ref']}: language {summary.get('language')}, "
+                f"{summary.get('duration_seconds')} s, {summary.get('segment_count')} segments, "
+                f"{summary.get('word_count')} words."
+            ]
+            if result["mode"] == "segments":
+                if result["returned"]:
+                    first, last = result["segments"][0], result["segments"][-1]
+                    lines.append(
+                        f"Segments {result['offset'] + 1}-"
+                        f"{result['offset'] + result['returned']} of "
+                        f"{result['total_segments']} ({first['start_seconds']}-"
+                        f"{last['end_seconds']} s) are in `segments`."
+                    )
+                else:
+                    lines.append("No segments in this range.")
+            else:
                 lines.append(
-                    f"Segments {result['offset'] + 1}-{result['offset'] + result['returned']} of "
-                    f"{result['total_segments']} ({first['start_seconds']}-"
-                    f"{last['end_seconds']} s) are in `segments`."
+                    f"{result['chars']} characters of text ({result['start_seconds']}-"
+                    f"{result['end_seconds']} s) are in `text`."
+                )
+            if result.get("next_cursor"):
+                next_action = (
+                    f"For the next piece call get_transcript(ref={summary['ref']!r}, "
+                    f"cursor={result['next_cursor']!r})."
                 )
             else:
-                lines.append("No segments in this range.")
-        else:
-            lines.append(
-                f"{result['chars']} characters of text ({result['start_seconds']}-"
-                f"{result['end_seconds']} s) are in `text`."
-            )
-        if result.get("next_cursor"):
-            next_action = (
-                f"For the next piece call get_transcript(ref={summary['ref']!r}, "
-                f"cursor={result['next_cursor']!r})."
-            )
-        else:
-            next_action = (
-                "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') "
-                "if the user wants one."
-            )
-        return reply(lines, result, next_action)
+                next_action = (
+                    "That is the end. Save a file with get_artifact(ref, format='srt'|'vtt'|'txt') "
+                    "if the user wants one."
+                )
+            call.result = reply(GetTranscriptReply, lines, result, next_action)
+        return tool_result(call)

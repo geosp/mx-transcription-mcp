@@ -48,9 +48,12 @@ Then ask the agent to transcribe a file in `~/Recordings`.
 
 - [Getting started](docs/getting-started.md): stdio clients and local HTTP
 - [Tools](docs/tools.md): arguments, limits, scopes, errors and next actions
+- [Tool contracts](docs/tool-contracts.md): output schemas, error codes, versioning and a tested
+  client, for programs that call the tools without an LLM
 - [Architecture](docs/architecture.md): layers, the backend client, and the security controls
 - [Deployment](docs/deployment.md): the container, tokens, a TLS proxy, settings
 - [Decision log](docs/decision-log.md)
+- [Changelog](CHANGELOG.md): releases, upgrade notes and rollback
 - [Reference extraction](docs/reference-extraction.md): what came from mx-tts-mcp and the kit
 - [Baseline status](docs/baseline-status.md): tests, real-backend validation, limitations
 - [Demos](docs/demos/README.md): a recorded run against a real stack
@@ -60,8 +63,10 @@ Then ask the agent to transcribe a file in `~/Recordings`.
 ```bash
 uv sync
 uv run pytest -q            # against a stateful fake backend validated against the pinned contract
+uv run pytest -q --tool-discovery dynamic   # the same suite in the shipped discovery mode (CI runs both)
 uv run ruff check && uv run ruff format --check
-uv run mypy                 # strict, over src, tests and the demo driver
+uv run mypy                 # strict, over src, tests, scripts and the demo drivers
+uv run python scripts/gen_contract_docs.py  # after changing a reply model: regenerate the contract page
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same checks on Python 3.12 and 3.13, plus a gitleaks scan

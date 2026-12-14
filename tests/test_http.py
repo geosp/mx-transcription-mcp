@@ -16,22 +16,38 @@ import shlex
 import time
 import tracemalloc
 from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 import pytest
 from fastmcp import Client
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, create_model
 
-from mx_transcription_mcp.auth import hash_token
+from mx_transcription_mcp.auth import TOOL_SCOPES, hash_token
 from mx_transcription_mcp.config import AppConfig, MxtMcpConfig, ServerConfig
+from mx_transcription_mcp.files import transfer_routes
+from mx_transcription_mcp.replies import Absent, UploadFileResult
 from mx_transcription_mcp.server import MxtMCPServer
 from mx_transcription_mcp.service import MxtMCPService
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import LiveServer, call, call_error, free_port
+from .conftest import (
+    DISCOVERY_TOOLS,
+    Discovery,
+    LiveServer,
+    assert_serves,
+    call,
+    call_error,
+    discovery_mode,
+    free_port,
+    invoke,
+    proxies,
+    search_hits,
+    visible_tools,
+)
 from .fake_backend.app import FakeBackend, fake_audio
 
 SCOPES = {
@@ -50,6 +66,7 @@ class HttpServer:
     tokens: dict[str, str]
     tokens_file: Path
     config: AppConfig
+    service: MxtMCPService
 
     def client(self, who: str = "owner", **kwargs: Any) -> Client[Any]:
         return Client(f"{self.url}/mcp", auth=self.tokens[who], **kwargs)
@@ -70,15 +87,16 @@ def http_config(
     port: int,
     *,
     auth: bool = True,
-    discovery: Literal["dynamic", "eager"] = "eager",
+    discovery: Discovery | None = None,
     **mxt: Any,
 ) -> AppConfig:
+    """An HTTP server config; its discovery mode is `--tool-discovery` unless the test pins one."""
     mxt.setdefault("tokens_file", tmp_path / "tokens.json" if auth else None)
     mxt.setdefault("public_base_url", f"http://127.0.0.1:{port}")
     return AppConfig(
         server=ServerConfig(
             transport="http", auth_enabled=auth, host="127.0.0.1", port=port,
-            tool_discovery=discovery,
+            tool_discovery=discovery or discovery_mode(),
         ),
         mxt=MxtMcpConfig(
             backend_url=backend, backend_api_key=SecretStr(api_key), output_dir=tmp_path / "out",
@@ -87,21 +105,35 @@ def http_config(
     )  # fmt: skip
 
 
+@contextmanager
+def serve_http(backend: str, api_key: str, root: Path, **settings: Any) -> Iterator[HttpServer]:
+    """The real server app under uvicorn on a free port, with a token per entry of `SCOPES`.
+    `settings` are `http_config`'s: `discovery`, `auth` and any `MxtMcpConfig` field."""
+    port = free_port()
+    tokens = write_tokens(root / "tokens.json")
+    config = http_config(root, backend, api_key, port, **settings)
+    service = MxtMCPService(config)
+    app = MxtMCPServer(config.server, service).create_asgi_app()
+    with LiveServer(app, port=port) as live:
+        yield HttpServer(live.url, tokens, root / "tokens.json", config, service)
+
+
+def all_tools(admin_key: str) -> dict[str, Any]:
+    """The settings that turn on the admin and delete tools."""
+    return {
+        "enable_admin_tools": True, "enable_delete_tools": True,
+        "backend_admin_key": SecretStr(admin_key),
+    }  # fmt: skip
+
+
 @pytest.fixture
 def http_server(
     fake: FakeBackend, live_fake: LiveServer, api_key: str, admin_key: str, tmp_path: Path,
     request: Any,
 ) -> Iterator[HttpServer]:  # fmt: skip
-    mxt = dict(getattr(request, "param", {}))
-    mxt.setdefault("enable_admin_tools", True)
-    mxt.setdefault("enable_delete_tools", True)
-    mxt.setdefault("backend_admin_key", SecretStr(admin_key))
-    port = free_port()
-    tokens = write_tokens(tmp_path / "tokens.json")
-    config = http_config(tmp_path, live_fake.url, api_key, port, **mxt)
-    app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
-    with LiveServer(app, port=port) as live:
-        yield HttpServer(live.url, tokens, tmp_path / "tokens.json", config)
+    settings = all_tools(admin_key) | dict(getattr(request, "param", {}))
+    with serve_http(live_fake.url, api_key, tmp_path, **settings) as server:
+        yield server
 
 
 @pytest.fixture
@@ -116,6 +148,19 @@ def put(url: str, data: Any, **headers: str) -> httpx.Response:
 
 async def link_for(mcp: Client[Any], *names: str, **args: Any) -> dict[str, Any]:
     return await call(mcp, "transcribe_media", file_names=list(names), **args)
+
+
+def drift(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
+    """Make the per-file upload result's model refuse `key`, as a model that drifted from what
+    its builder sends would (plan Risks)."""
+    # Only None, which a key that is set may never be: every value is refused.
+    field: dict[str, Any] = {key: (Absent, Field(None, description="refuses every value"))}
+    drifted = create_model("Drifted", __base__=UploadFileResult, **field)
+    monkeypatch.setattr(transfer_routes, "UploadFileResult", drifted)
+
+
+def left_out(caplog: pytest.LogCaptureFixture) -> set[str]:
+    return {r.getMessage() for r in caplog.records if "upload result" in r.getMessage()}
 
 
 # -- Start-up -------------------------------------------------------------------------------
@@ -150,6 +195,10 @@ def test_a_bad_token_file_refuses_start_up(tmp_path: Path, content: str) -> None
 # -- Tokens and scopes ----------------------------------------------------------------------
 
 
+async def test_the_http_server_serves_the_option_mode(owner: Client[Any]) -> None:
+    assert_serves(discovery_mode(), {t.name for t in await owner.list_tools()})
+
+
 async def test_a_wrong_token_is_refused(http_server: HttpServer) -> None:
     with pytest.raises(Exception):  # noqa: B017 - the client raises on the 401
         async with Client(f"{http_server.url}/mcp", auth="not-a-token") as mcp:
@@ -177,10 +226,15 @@ async def test_tools_need_their_scope(
     http_server: HttpServer, fake: FakeBackend, who: str, tool: str, args: dict[str, Any]
 ) -> None:
     async with http_server.client(who) as mcp:
-        names = {t.name for t in await mcp.list_tools()}
+        names = set(await visible_tools(mcp))
         error = await call_error(mcp, tool, **args)
-    assert tool not in names  # hidden from a client that can't call it
-    assert error
+        result = await invoke(mcp, tool, args, raise_on_error=False)
+        refused = f"Unknown tool: '{tool}'"
+        if await proxies(mcp):  # the refusal came back through call_tool
+            refused = f"Error calling tool 'call_tool': {refused}"
+    assert tool not in names  # hidden from a client that can't call it, listed or searched
+    assert error == refused
+    assert result.is_error and result.structured_content is None  # not from a tool body: no code
     assert fake.writes() == [] and set(fake.requests) <= {("GET", "/api/v1/version")}
 
 
@@ -195,22 +249,24 @@ async def test_scopes_hold_through_dynamic_call_tool(
     fake: FakeBackend, live_fake: LiveServer, api_key: str, admin_key: str, tmp_path: Path,
     who: str, tool: str, args: dict[str, Any],
 ) -> None:  # fmt: skip
-    """The kit's default discovery proxies calls through call_tool: scopes still apply."""
-    port = free_port()
-    tokens = write_tokens(tmp_path / "tokens.json")
-    config = http_config(tmp_path, live_fake.url, api_key, port, discovery="dynamic",
-                         enable_admin_tools=True, enable_delete_tools=True,
-                         backend_admin_key=SecretStr(admin_key))  # fmt: skip
-    app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
-    with LiveServer(app, port=port) as live:
-        async with Client(f"{live.url}/mcp", auth=tokens[who]) as mcp:
+    """The kit's default discovery proxies calls through call_tool: scopes still apply, to
+    searches, to call_tool and to a direct tools/call of a tool the listing hides."""
+    settings = all_tools(admin_key) | {"discovery": "dynamic"}
+    with serve_http(live_fake.url, api_key, tmp_path, **settings) as server:
+        async with server.client(who) as mcp:
             listed = {t.name for t in await mcp.list_tools()}
             assert {"search_tools", "call_tool"} <= listed and tool not in listed
             assert tool not in await searched(mcp, tool)
+            exact = await mcp.call_tool("search_tools", {"query": tool})
             error = await call_error(mcp, "call_tool", name=tool, arguments=args)
-        async with Client(f"{live.url}/mcp", auth=tokens["owner"]) as mcp:
+            direct = await mcp.call_tool(tool, args, raise_on_error=False)  # no proxy
+        async with server.client("owner") as mcp:
             assert tool in await searched(mcp, tool)
-    assert error and fake.writes() == []
+    # Searched by its exact name, it isn't found; the kit ranks the visible tools instead.
+    assert tool not in {hit["name"] for hit in search_hits(exact.structured_content)}
+    assert f"Unknown tool: '{tool}'" in error and fake.writes() == []
+    assert direct.is_error and direct.structured_content is None
+    assert [getattr(block, "text", None) for block in direct.content] == [f"Unknown tool: '{tool}'"]
 
 
 async def test_a_reader_can_read_and_a_writer_can_write(
@@ -237,21 +293,19 @@ async def test_a_revoked_token_stops_working(http_server: HttpServer) -> None:
     assert response.status_code == 401
 
 
+@pytest.mark.parametrize("discovery", ["eager", "dynamic"])
 async def test_no_auth_serves_only_read_tools(
-    fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path
+    fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path, discovery: Discovery
 ) -> None:
-    port = free_port()
-    config = http_config(tmp_path, live_fake.url, api_key, port, auth=False,
-                         enable_delete_tools=True)  # fmt: skip
-    app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
-    with LiveServer(app, port=port) as live:
-        async with Client(f"{live.url}/mcp") as mcp:
-            names = {t.name for t in await mcp.list_tools()}
+    settings = {"auth": False, "discovery": discovery, "enable_delete_tools": True}
+    with serve_http(live_fake.url, api_key, tmp_path, **settings) as server:
+        async with Client(f"{server.url}/mcp") as mcp:
+            names = set(await visible_tools(mcp))
             assert (await call(mcp, "describe_backend"))["api_version"] == "v1"
             error = await call_error(mcp, "transcribe_media", file_names=["a.mp3"])
     assert names == {"describe_backend", "get_work_status", "list_transcriptions",
                      "get_transcript", "get_artifact", "check_upload"}  # fmt: skip
-    assert error and fake.writes() == []
+    assert "Unknown tool: 'transcribe_media'" in error and fake.writes() == []
 
 
 # -- Host and Origin ------------------------------------------------------------------------
@@ -332,6 +386,34 @@ async def test_backend_refusals_reach_check_upload(owner: Client[Any], fake: Fak
     assert "new link" in status["next_action"]
 
 
+async def test_a_result_its_model_refuses_keeps_the_ref(
+    owner: Client[Any], fake: FakeBackend, monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:  # fmt: skip
+    caplog.set_level(logging.WARNING, logger="mx_transcription_mcp")
+    drift(monkeypatch, "replayed")
+    out = await link_for(owner, "a.mp3")
+    assert put(f"{out['upload_url']}/a.mp3", fake_audio(2)).status_code == 200
+    status = await call(owner, "check_upload", upload_id=out["upload_id"])
+    result = status["results"]["a.mp3"]
+    assert status["status"] == "done" and "replayed" not in result
+    assert refs.parse(result["ref"]) in fake.jobs and len(fake.jobs) == 1
+    assert left_out(caplog) == {"left out replayed from an upload result: its model refused it"}
+
+
+async def test_a_refusal_its_model_refuses_is_still_recorded(
+    owner: Client[Any], fake: FakeBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drift(monkeypatch, "code")
+    out = await link_for(owner, "fake.mp3")
+    refused = put(f"{out['upload_url']}/fake.mp3", b"plain text, not audio, sorry" * 4)
+    assert refused.status_code == 422
+    status = await call(owner, "check_upload", upload_id=out["upload_id"])
+    result = status["results"]["fake.mp3"]
+    assert status["status"] == "failed" and status["waiting_for"] == []
+    assert result["status"] == "failed" and "code" not in result and result["detail"]
+
+
 async def test_uploads_stop_at_the_backends_limit(owner: Client[Any], fake: FakeBackend) -> None:
     fake.max_bytes = 1000
     out = await link_for(owner, "a.mp3")
@@ -360,14 +442,10 @@ async def test_an_empty_upload_is_refused(owner: Client[Any], fake: FakeBackend)
 async def test_an_expired_link_takes_nothing(
     fake: FakeBackend, live_fake: LiveServer, api_key: str, tmp_path: Path
 ) -> None:
-    port = free_port()
-    tokens = write_tokens(tmp_path / "tokens.json")
-    config = http_config(tmp_path, live_fake.url, api_key, port, upload_link_ttl_s=0.3,
-                         download_link_ttl_s=0.3)  # fmt: skip
-    app = MxtMCPServer(config.server, MxtMCPService(config)).create_asgi_app()
     ref = refs.make(fake.add_job(status="complete"))
-    with LiveServer(app, port=port) as live:
-        async with Client(f"{live.url}/mcp", auth=tokens["writer"]) as mcp:
+    short = {"upload_link_ttl_s": 0.3, "download_link_ttl_s": 0.3}
+    with serve_http(live_fake.url, api_key, tmp_path, **short) as server:
+        async with server.client("writer") as mcp:
             out = await link_for(mcp, "a.mp3")
             got = await call(mcp, "get_artifact", ref=ref, format="txt")
             time.sleep(0.5)
@@ -497,9 +575,10 @@ async def test_no_secret_in_replies_or_logs(
             ("configure_engines", {"default_engine": "faster-whisper"}),
             ("describe_backend", {}),
         ]:
-            result = await mcp.call_tool(tool, args)
+            result = await invoke(mcp, tool, args)
             structured[tool] = result.structured_content
-            texts.append(json.dumps(result.structured_content) + result.content[0].text)
+            texts.append(json.dumps(result.structured_content))
+            texts.extend(getattr(block, "text", "") for block in result.content)
         texts.append(await call_error(mcp, "get_work_status", ref="bad"))
     download_token = structured["get_artifact"]["download_url"].split("/")[-2]
     everything = "\n".join(texts)
@@ -520,8 +599,8 @@ async def test_no_secret_in_replies_or_logs(
 
 async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> None:
     """Each of the ten tools answers over Streamable HTTP with a reply and a next action."""
-    names = {t.name for t in await owner.list_tools()}
-    assert len(names) == 10
+    listed = {t.name for t in await owner.list_tools()}
+    assert listed == (DISCOVERY_TOOLS if discovery_mode() == "dynamic" else set(TOOL_SCOPES))
     seen: dict[str, dict[str, Any]] = {}
     seen["describe_backend"] = await call(owner, "describe_backend")
     link = await link_for(owner, "talk.mp3", language="en", word_timestamps=True)
@@ -541,7 +620,7 @@ async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> No
     )
     seen["configure_engines"] = await call(owner, "configure_engines",
                                            default_engine="faster-whisper")  # fmt: skip
-    assert set(seen) == names
+    assert set(seen) == set(TOOL_SCOPES)
     for tool, out in seen.items():
         assert out["message"] and out["next_action"], tool
     assert seen["get_transcript"]["segments"][0]["words"]

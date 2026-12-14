@@ -12,9 +12,10 @@ from pydantic import Field
 
 from ...backend.errors import BackendError, Category
 from ...backend.sse import MAX_WAIT_S
-from ...results import reply, tool_errors
+from ...files.transfer_routes import file_done
+from ...replies import CheckUploadReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
-from ...tasks import refs
 from ...tasks.common import TaskError
 from ...tasks.transcribe import find_identical
 
@@ -27,7 +28,11 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     uploads = context.uploads
     assert uploads is not None
 
-    @context.tool(mcp, annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+    @context.tool(
+        mcp,
+        output=CheckUploadReply,
+        annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+    )
     async def check_upload(
         upload_id: Annotated[str, Field(description="The upload_id an upload link came with")],
         wait_s: Annotated[
@@ -40,7 +45,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         Waits up to wait_s for the user to upload. Each file's result carries its
         transcription:<id> ref, or why it failed.
         """
-        with tool_errors("check_upload"):
+        with tool_errors("check_upload") as call:
             client = context.client()
             grant = uploads.by_id(upload_id, client)
             if grant is None:
@@ -70,51 +75,48 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                         for name, result in unsettled:
                             job = await find_identical(api, grant.fields, result["sha256"], 200)
                             if job is not None:
-                                grant.results[name] = {
-                                    "status": "done",
-                                    "ref": refs.make(job.id),
-                                    "job_status": job.status,
-                                    "settled": True,
-                                }
+                                grant.results[name] = file_done(job, settled=True)
                 except BackendError:
                     pass  # still unknown; the result says so
-        results: dict[str, Any] = dict(grant.results)
-        status = grant.status(uploads.clock())
-        lines = [f"Upload {upload_id}: {status}."]
-        for name, r in results.items():
-            lines.append(f"{name}: {r.get('status')} {r.get('ref', r.get('detail', ''))}")
-        done = [r["ref"] for r in results.values() if r.get("status") == "done"]
-        if status in ("expired", "partly_expired"):
-            next_action = (
-                f"The link expired before {', '.join(sorted(grant.remaining))} arrived: call "
-                "transcribe_media again for a new link."
-            )
-        elif grant.remaining:
-            next_action = (
-                f"Waiting for: {', '.join(sorted(grant.remaining))}. Remind the user of the link, "
-                f"then call check_upload(upload_id={upload_id!r}, wait_s=60) again."
-            )
-        elif grant.busy:
-            next_action = (
-                f"A file is still uploading: call check_upload(upload_id={upload_id!r}, "
-                "wait_s=60) again."
-            )
-        elif done:
-            next_action = f"Follow each with get_work_status(ref={done[0]!r}, wait_s=60)."
-            if any(r.get("status") == "failed" for r in results.values()):
+            results: dict[str, Any] = dict(grant.results)
+            status = grant.status(uploads.clock())
+            lines = [f"Upload {upload_id}: {status}."]
+            for name, r in results.items():
+                lines.append(f"{name}: {r.get('status')} {r.get('ref', r.get('detail', ''))}")
+            done = [r["ref"] for r in results.values() if r.get("status") == "done"]
+            if status in ("expired", "partly_expired"):
                 next_action = (
-                    "Read the failures; call transcribe_media for a new link for those. "
-                    + next_action
+                    f"The link expired before {', '.join(sorted(grant.remaining))} arrived: call "
+                    "transcribe_media again for a new link."
                 )
-        else:
-            next_action = "Read the failures; call transcribe_media again for a new link."
-        return reply(
-            lines,
-            {
-                "upload_id": upload_id,
-                "status": status,
-                "results": results,
-                "waiting_for": sorted(grant.remaining),
-            },
-            next_action,
-        )
+            elif grant.remaining:
+                next_action = (
+                    f"Waiting for: {', '.join(sorted(grant.remaining))}. Remind the user of the "
+                    f"link, then call check_upload(upload_id={upload_id!r}, wait_s=60) again."
+                )
+            elif grant.busy:
+                next_action = (
+                    f"A file is still uploading: call check_upload(upload_id={upload_id!r}, "
+                    "wait_s=60) again."
+                )
+            elif done:
+                next_action = f"Follow each with get_work_status(ref={done[0]!r}, wait_s=60)."
+                if any(r.get("status") == "failed" for r in results.values()):
+                    next_action = (
+                        "Read the failures; call transcribe_media for a new link for those. "
+                        + next_action
+                    )
+            else:
+                next_action = "Read the failures; call transcribe_media again for a new link."
+            call.result = reply(
+                CheckUploadReply,
+                lines,
+                {
+                    "upload_id": upload_id,
+                    "status": status,
+                    "results": results,
+                    "waiting_for": sorted(grant.remaining),
+                },
+                next_action,
+            )
+        return tool_result(call)

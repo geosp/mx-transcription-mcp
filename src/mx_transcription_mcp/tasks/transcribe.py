@@ -37,8 +37,10 @@ from ..backend.client import BackendClient, Submitted
 from ..backend.errors import BackendError, Category
 from ..backend.models import SubmitFields, TranscriptionJob
 from ..backend.transfer import MultipartUpload, file_chunks, sha256_file
+from . import refs
 from .common import TaskError
 from .discovery import Checked, check_media_name
+from .status import job_view
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,25 @@ class Outcome:
     resubmitted_after: str | None = None
     uploads: int = 0
     warnings: list[str] = field(default_factory=list)
+
+    def found(self) -> dict[str, Any]:
+        """How the submission found or made the job, as transcribe_media and an upload's result
+        both state it."""
+        found: dict[str, Any] = {
+            "reused": self.reused, "replayed": self.replayed, "uploads": self.uploads,
+        }  # fmt: skip
+        if self.resubmitted_after:
+            found["resubmitted_after"] = refs.make(self.resubmitted_after)
+        return found
+
+
+def submitted_view(outcome: Outcome, job: TranscriptionJob, timed_out: bool) -> dict[str, Any]:
+    """transcribe_media's local reply: the job now, and how the submission found or made it."""
+    view = job_view(job)
+    view.update(outcome.found(), waited_out=timed_out)
+    if outcome.warnings:
+        view["warnings"] = outcome.warnings
+    return view
 
 
 async def find_identical(

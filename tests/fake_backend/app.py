@@ -138,6 +138,8 @@ class FakeBackend:
     segment_text: str = "This is sentence number {i} of the recording"
     auto_run_s: float | None = None  # jobs run on their own and complete after this long
     auto_failure: tuple[str, str] | None = None  # (code, message) auto-run jobs end with
+    # file name -> (code, message) its auto-run jobs end with, before auto_failure applies
+    failing_files: dict[str, tuple[str, str]] = field(default_factory=dict)
     cancel_completes: bool = False  # cancellation arrives too late: the job completes
     keepalive_s: float = 15.0
     sse_poll_s: float = 0.02
@@ -223,9 +225,12 @@ class FakeBackend:
                 job["auto"] = None
             self._touch(job)
 
-    def complete(self, job_id: str, segments: int | None = None) -> None:
+    def complete(self, job_id: str, segments: int | None = None, *, result: bool = True) -> None:
+        """Finish the job; `result=False` leaves its `result` null, which the pin allows."""
         job = self.jobs[job_id]
         self._build_transcript(job, segments if segments is not None else self.segment_count)
+        if not result:
+            job["result"] = None
         self.advance(job_id, "complete", "done", 1.0)
 
     def fail(self, job_id: str, code: str, message: str) -> None:
@@ -272,8 +277,9 @@ class FakeBackend:
             return
         share = (time.monotonic() - job["born"]) / job["auto"]
         if share >= 1:
-            if self.auto_failure is not None:
-                self.fail(job["id"], *self.auto_failure)
+            failure = self.failing_files.get(job["filename"], self.auto_failure)
+            if failure is not None:
+                self.fail(job["id"], *failure)
             else:
                 self.complete(job["id"])
             return

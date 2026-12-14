@@ -9,7 +9,8 @@ from fastmcp.tools import ToolResult
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
-from ...results import reply, tool_errors
+from ...replies import ListTranscriptionsReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.status import LIST_MAX
 from ...tasks.status import list_transcriptions as listing
@@ -18,6 +19,7 @@ from ...tasks.status import list_transcriptions as listing
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
+        output=ListTranscriptionsReply,
         annotations=ToolAnnotations(
             read_only_hint=True, idempotent_hint=True, open_world_hint=False
         ),
@@ -38,16 +40,17 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         Use it to find a ref from an earlier session, or to settle what happened after an
         unclear outcome. Every client of this server sees the same transcriptions.
         """
-        with tool_errors("list_transcriptions"):
+        with tool_errors("list_transcriptions") as call:
             async with context.backend.session() as api:
                 result = await listing(api, limit=limit, offset=offset, status=status)
-        lines = [f"{len(result['items'])} of {result['total']} transcription(s)."]
-        for item in result["items"]:
-            lines.append(f"{item['ref']}: {item['status']} ({item['source']['filename']})")
-        if result["next_offset"] is not None:
-            next_action = f"Call list_transcriptions(offset={result['next_offset']}) for more."
-        else:
-            next_action = (
-                "Follow one with get_work_status(ref) or read it with get_transcript(ref)."
-            )
-        return reply(lines, result, next_action)
+            lines = [f"{len(result['items'])} of {result['total']} transcription(s)."]
+            for item in result["items"]:
+                lines.append(f"{item['ref']}: {item['status']} ({item['source']['filename']})")
+            if result["next_offset"] is not None:
+                next_action = f"Call list_transcriptions(offset={result['next_offset']}) for more."
+            else:
+                next_action = (
+                    "Follow one with get_work_status(ref) or read it with get_transcript(ref)."
+                )
+            call.result = reply(ListTranscriptionsReply, lines, result, next_action)
+        return tool_result(call)

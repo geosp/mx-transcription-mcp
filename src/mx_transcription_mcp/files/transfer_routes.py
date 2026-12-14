@@ -35,11 +35,14 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from pydantic import ValidationError
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 
 from ..backend.errors import BackendError, Category
+from ..backend.models import TranscriptionJob
 from ..backend.transfer import MultipartUpload, TooLarge
+from ..replies import UploadFileResult, dump, refused_keys
 from ..tasks import refs
 from ..tasks.common import Backend, TaskError
 from ..tasks.transcribe import Source, content_type_for, find_or_submit, upload_key
@@ -118,6 +121,38 @@ async def spool_body(
     return path, size, digest.hexdigest()
 
 
+def file_done(job: TranscriptionJob, **fields: Any) -> dict[str, Any]:
+    """An uploaded file's result when it started, or found, a transcription."""
+    return _file_result(
+        {"status": "done", "ref": refs.make(job.id), "job_status": job.status, **fields}
+    )
+
+
+def file_failed(category: Category, detail: str, **fields: Any) -> dict[str, Any]:
+    """An uploaded file's result when it started none, and why."""
+    return _file_result({"status": "failed", "category": str(category), "detail": detail, **fields})
+
+
+def _file_result(fields: dict[str, Any]) -> dict[str, Any]:
+    """A file's result through its model; a key the model refuses is left out and logged by name.
+
+    Results are recorded after the backend may have acted, and inside the handlers that report
+    its failures, so a model that drifted from its builder must cost an optional key, never the
+    result or its ref: losing either would send the user to upload again and make a second job.
+    The keys a result always carries (`status`, `ref`, `job_status`, `category`, `detail`) come
+    from values typed where they are made (`refs.make`, the backend client's `JobStatus`,
+    `Category`) and pinned by tests, so a drift there fails CI rather than reaching this fallback.
+    """
+    try:
+        return dump(UploadFileResult, fields)
+    except ValidationError as exc:
+        refused = refused_keys(exc)
+        logger.warning(
+            "left out %s from an upload result: its model refused it", ", ".join(refused)
+        )
+        return dump(UploadFileResult, {k: v for k, v in fields.items() if k not in refused})
+
+
 def register_routes(
     mcp: Any,
     backend: Backend,
@@ -162,35 +197,28 @@ def register_routes(
                     request.stream(), spool.directory, grant.limit_bytes
                 )
             except TooLarge:
-                result = {
-                    "status": "failed",
-                    "category": str(Category.TOO_LARGE),
-                    "detail": f"the file passed the backend's {grant.limit_bytes}-byte limit",
-                }
+                result = file_failed(
+                    Category.TOO_LARGE,
+                    f"the file passed the backend's {grant.limit_bytes}-byte limit",
+                )
                 return finish(grant, file_name, result, 413, grant.limit_bytes, started)
             except ClientDisconnect:
-                result = {
-                    "status": "failed",
-                    "category": str(Category.INVALID),
-                    "detail": "the upload stopped before it finished; nothing was sent to the "
-                    "backend. Upload it again with the same link",
-                }
+                result = file_failed(
+                    Category.INVALID,
+                    "the upload stopped before it finished; nothing was sent to the backend. "
+                    "Upload it again with the same link",
+                )
                 return finish(grant, file_name, result, 400, size, started)
             except OSError as exc:
                 logger.warning("upload %s: spooling failed (%s)", grant.upload_id, exc.strerror)
-                result = {
-                    "status": "failed",
-                    "category": str(Category.BACKEND_UNAVAILABLE),
-                    "detail": "this server couldn't store the upload (its disk may be full); "
-                    "nothing was sent to the backend. Try again later with the same link",
-                }
+                result = file_failed(
+                    Category.BACKEND_UNAVAILABLE,
+                    "this server couldn't store the upload (its disk may be full); nothing was "
+                    "sent to the backend. Try again later with the same link",
+                )
                 return finish(grant, file_name, result, 503, size, started)
             if size == 0:
-                result = {
-                    "status": "failed",
-                    "category": str(Category.INVALID),
-                    "detail": "the upload is empty",
-                }
+                result = file_failed(Category.INVALID, "the upload is empty")
                 return finish(grant, file_name, result, 400, 0, started)
             grant.remaining.discard(file_name)
             source = Source(path, file_name, content_type, size, sha)
@@ -204,18 +232,7 @@ def register_routes(
                         resubmit=grant.resubmit,
                         scan_limit=spool.scan_limit,
                     )
-                job = outcome.job
-                result = {
-                    "status": "done",
-                    "ref": refs.make(job.id),
-                    "job_status": job.status,
-                    "reused": outcome.reused,
-                    "replayed": outcome.replayed,
-                    "uploads": outcome.uploads,
-                    "size_bytes": size,
-                }
-                if outcome.resubmitted_after:
-                    result["resubmitted_after"] = refs.make(outcome.resubmitted_after)
+                result = file_done(outcome.job, **outcome.found(), size_bytes=size)
                 status_code = 200
             except (TaskError, BackendError) as exc:
                 category = exc.category
@@ -224,21 +241,21 @@ def register_routes(
                     # Resent and never answered: the job may exist. The key is the bytes' own,
                     # so check_upload or another upload of the same file settles it.
                     category = Category.OUTCOME_UNKNOWN
-                result = {"status": "failed", "category": str(category), "detail": detail}
+                failed: dict[str, Any] = {}
                 if isinstance(exc, BackendError) and exc.code:
-                    result["code"] = exc.code
+                    failed["code"] = exc.code
                 if category is Category.OUTCOME_UNKNOWN:
-                    result.update(sha256=sha, size_bytes=size)
+                    failed.update(sha256=sha, size_bytes=size)
+                result = file_failed(category, detail, **failed)
                 status_code = STATUS_FOR.get(category, 502)
             except Exception as exc:  # anything else may still have reached the backend
                 logger.warning("upload %s failed (%s)", grant.upload_id, type(exc).__name__)
-                result = {
-                    "status": "failed",
-                    "category": str(Category.OUTCOME_UNKNOWN),
-                    "detail": "the upload failed; the backend may or may not have it",
-                    "sha256": sha,
-                    "size_bytes": size,
-                }
+                result = file_failed(
+                    Category.OUTCOME_UNKNOWN,
+                    "the upload failed; the backend may or may not have it",
+                    sha256=sha,
+                    size_bytes=size,
+                )
                 status_code = 502
             return finish(grant, file_name, result, status_code, size, started)
         finally:
@@ -309,46 +326,35 @@ def register_routes(
         try:
             async with backend.session() as api:
                 submitted = await api.submit(key, body.stream(), body.headers)
-            job = submitted.job
-            result = {
-                "status": "done",
-                "ref": refs.make(job.id),
-                "job_status": job.status,
-                "replayed": submitted.replayed,
-                "size_bytes": body.sent,
-            }
+            result = file_done(submitted.job, replayed=submitted.replayed, size_bytes=body.sent)
             status_code = 200
         except TooLarge:
-            result = {
-                "status": "failed",
-                "category": str(Category.TOO_LARGE),
-                "detail": f"the file passed the backend's {grant.limit_bytes}-byte limit",
-            }
+            result = file_failed(
+                Category.TOO_LARGE,
+                f"the file passed the backend's {grant.limit_bytes}-byte limit",
+            )
             status_code = 413
         except ClientDisconnect:
-            result = {
-                "status": "failed",
-                "category": str(Category.INVALID),
-                "detail": "the upload stopped before it finished; nothing was stored. Ask for a "
-                "new link and upload it again",
-            }
+            result = file_failed(
+                Category.INVALID,
+                "the upload stopped before it finished; nothing was stored. Ask for a new link "
+                "and upload it again",
+            )
             status_code = 400
         except BackendError as exc:
-            result = {"status": "failed", "category": str(exc.category), "detail": exc.detail}
+            failed: dict[str, Any] = {}
             if exc.code:
-                result["code"] = exc.code
+                failed["code"] = exc.code
             if exc.category is Category.OUTCOME_UNKNOWN and declared in (None, body.sent):
                 # check_upload can settle it from the bytes' hash and the request.
-                result["sha256"] = body.sha256
-                result["size_bytes"] = body.sent
+                failed.update(sha256=body.sha256, size_bytes=body.sent)
+            result = file_failed(exc.category, exc.detail, **failed)
             status_code = STATUS_FOR.get(exc.category, 502)
         except Exception as exc:  # anything else may still have reached the backend
             logger.warning("upload %s failed (%s)", grant.upload_id, type(exc).__name__)
-            result = {
-                "status": "failed",
-                "category": str(Category.OUTCOME_UNKNOWN),
-                "detail": "the upload failed; the backend may or may not have it",
-            }
+            result = file_failed(
+                Category.OUTCOME_UNKNOWN, "the upload failed; the backend may or may not have it"
+            )
             status_code = 502
         finally:
             grant.busy = False

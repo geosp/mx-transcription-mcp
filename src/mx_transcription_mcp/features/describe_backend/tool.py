@@ -6,15 +6,17 @@ from fastmcp import FastMCP
 from fastmcp.tools import ToolResult
 from mcp_types import ToolAnnotations
 
-from ...results import reply, tool_errors
+from ...replies import DescribeBackendReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.discovery import describe_backend as describe
-from ...tasks.transcripts import DEFAULT_CHARS, MAX_CHARS, MAX_SEGMENTS
+from ...tasks.discovery import server_view
 
 
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
+        output=DescribeBackendReply,
         annotations=ToolAnnotations(
             read_only_hint=True, idempotent_hint=True, open_world_hint=False
         ),
@@ -29,39 +31,23 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         vtt); and the upload limits (bytes, duration, file extensions). Call it before choosing
         an engine, a language or options for transcribe_media.
         """
-        with tool_errors("describe_backend"):
+        with tool_errors("describe_backend") as call:
             async with context.backend.session() as api:
                 info = await describe(api)
-        mxt = context.config.mxt
-        info["server"] = {
-            "transport": context.config.server.transport,
-            "files": (
-                "upload links (transcribe_media file_names) and download links"
-                if context.http
-                else f"local paths inside {len(mxt.file_roots)} configured root folder(s); "
-                "artifacts saved under the output folder"
-            ),
-            "max_wait_s": 60,
-            "transcript_limits": {
-                "max_segments_per_reply": MAX_SEGMENTS,
-                "default_chars_per_reply": DEFAULT_CHARS,
-                "max_chars_per_reply": MAX_CHARS,
-            },
-            "delete_tool": mxt.enable_delete_tools,
-            "admin_tool": mxt.enable_admin_tools,
-            "shared_visibility": "every client of this server shares one backend key and sees "
-            "every transcription",
-        }
-        running = [e["name"] for e in info["engines"] if e["state"] == "running"]
-        lines = [
-            f"mx-transcription {info['version']} (API {info['api_version']}, transcript schema "
-            f"{info['transcript_schema_version']}), {info['ready']['status']}.",
-            f"Default engine {info['default_engine']}; running: {', '.join(running) or 'none'}.",
-            f"Uploads up to {info['upload']['max_bytes']} bytes and "
-            f"{int(info['upload']['max_duration_seconds'])} s of media.",
-        ]
-        return reply(
-            lines,
-            info,
-            "Call transcribe_media with a file and, if needed, a language the engine supports.",
-        )
+            info["server"] = server_view(context.config, context.http)
+            running = [e["name"] for e in info["engines"] if e["state"] == "running"]
+            lines = [
+                f"mx-transcription {info['version']} (API {info['api_version']}, transcript schema "
+                f"{info['transcript_schema_version']}), {info['ready']['status']}.",
+                f"Default engine {info['default_engine']}; "
+                f"running: {', '.join(running) or 'none'}.",
+                f"Uploads up to {info['upload']['max_bytes']} bytes and "
+                f"{int(info['upload']['max_duration_seconds'])} s of media.",
+            ]
+            call.result = reply(
+                DescribeBackendReply,
+                lines,
+                info,
+                "Call transcribe_media with a file and, if needed, a language the engine supports.",
+            )
+        return tool_result(call)

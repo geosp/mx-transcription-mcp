@@ -38,10 +38,14 @@ jobs:
         run: uv run ruff check .
       - name: ruff format
         run: uv run ruff format --check .
-      - name: mypy (strict; src, tests, demos)
+      - name: mypy (strict; src, tests, demos, scripts)
         run: uv run mypy
-      - name: pytest
+      - name: pytest (eager discovery)
         run: uv run pytest -q
+      - name: pytest (dynamic discovery, the shipped default)
+        # Runs even when the eager step failed, so one run reports both modes.
+        if: ${{ !cancelled() }}
+        run: uv run pytest -q --tool-discovery dynamic
 
   secrets:
     name: secret scan

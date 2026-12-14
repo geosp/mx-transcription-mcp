@@ -9,14 +9,18 @@ context, and next actions for mx-transcription's failure codes.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from ..backend.client import BackendClient
 from ..backend.errors import BackendError, Category, scrub
 from ..backend.models import TranscriptionJob
 from ..backend.sse import MAX_WAIT_S, OnUpdate, wait_for_job
+from ..replies import CompactJob, ProgressDetail, ResultSummary, fits
 from . import refs, times
 from .common import TaskError
+
+logger = logging.getLogger(__name__)
 
 LIST_MAX = 50
 STATUSES = ("queued", "running", "complete", "failed", "cancelled")
@@ -95,19 +99,50 @@ def next_action(job: TranscriptionJob) -> str:
     return f"Wait for it with {again(ref)}."
 
 
+def left_out(names: list[str]) -> None:
+    """Log values of the backend's open `result` that a reply left out: field names only."""
+    if names:
+        logger.info("left out %s from a reply: unexpected type", ", ".join(names))
+
+
 def result_summary(job: TranscriptionJob) -> dict[str, Any] | None:
-    """The backend's result summary, cut to what an agent needs; None before completion."""
+    """The backend's result summary, cut to what an agent needs; None before completion.
+
+    The backend's `result` is an open object, so a value of another type than the reply model's
+    is left out rather than failing the reply (notes.md#d5).
+    """
     if job.result is None:
         return None
     result = job.result
-    summary = {k: result[k] for k in RESULT_KEYS if result.get(k) is not None}
-    summary["engine"] = result.get("engine", job.engine)
-    warnings = [scrub(str(w)) for w in result.get("warnings") or []]
+    summary: dict[str, Any] = {}
+    dropped: list[str] = []
+    for key in RESULT_KEYS:
+        if result.get(key) is not None:
+            if fits(ResultSummary, key, result[key]):
+                summary[key] = result[key]
+            else:
+                dropped.append(key)
+    # The summary always names an engine, so one of another type (null included) can't be left
+    # out: the job's own engine stands in, as it does when the result names none.
+    if fits(ResultSummary, "engine", result.get("engine")):
+        summary["engine"] = result["engine"]
+    else:
+        summary["engine"] = job.engine
+        if "engine" in result:
+            logger.info("replaced engine with the job's in a reply: unexpected type")
+    raw = result.get("warnings") or []
+    if not isinstance(raw, list):
+        dropped.append("warnings")
+        raw = []
+    warnings = [scrub(str(w)) for w in raw]
     summary["warning_count"] = len(warnings)
     if warnings:
         summary["warnings"] = warnings[:WARNINGS_SHOWN]
-    if isinstance(result.get("features"), dict):
+    if fits(ResultSummary, "features", result.get("features")):
         summary["features"] = result["features"]
+    elif result.get("features") is not None:
+        dropped.append("features")
+    left_out(dropped)
     return summary
 
 
@@ -130,8 +165,11 @@ def job_view(job: TranscriptionJob, *, compact: bool = False) -> dict[str, Any]:
     if job.error is not None:
         view["error"] = {"code": job.error.code, "message": scrub(job.error.message)}
     if compact:
-        if job.result and job.result.get("language"):
-            view["detected_language"] = job.result["language"]
+        language = (job.result or {}).get("language")
+        if language and fits(CompactJob, "detected_language", language):
+            view["detected_language"] = language
+        elif language:
+            left_out(["detected_language"])
         return view
     view["source"]["sha256"] = job.source.sha256
     view["source"]["has_video"] = job.source.has_video
@@ -143,7 +181,7 @@ def job_view(job: TranscriptionJob, *, compact: bool = False) -> dict[str, Any]:
         detail = {
             k: job.progress_detail[k]
             for k in ("processed_seconds", "total_seconds")
-            if isinstance(job.progress_detail.get(k), int | float)
+            if fits(ProgressDetail, k, job.progress_detail.get(k))
         }
         if detail:
             view["progress_detail"] = detail
@@ -155,6 +193,11 @@ def job_view(job: TranscriptionJob, *, compact: bool = False) -> dict[str, Any]:
     if summary is not None:
         view["result"] = summary
     return view
+
+
+def waited_view(job: TranscriptionJob, timed_out: bool) -> dict[str, Any]:
+    """A job after a wait, as get_work_status and cancel_transcription reply with it."""
+    return {**job_view(job), "waited_out": timed_out}
 
 
 def gone(ref: str, status: str, now: times.Clock = times.utc_now) -> dict[str, Any]:
@@ -194,8 +237,7 @@ async def work_status(
         raise
     if result.deleted:
         return gone(ref, "deleted", now)
-    fields = job_view(result.job)
-    fields["waited_out"] = result.timed_out
+    fields = waited_view(result.job, result.timed_out)
     fields["checked_at"] = times.format_at(now())
     fields["next_action"] = next_action(result.job)
     return fields

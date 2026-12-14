@@ -36,8 +36,12 @@ other, and a restart loses nothing but open upload and download links.
 | `backend/` | mx-transcription's routes, models, error codes, SSE and multipart | Tools or MCP |
 | `files/` | Local path rules, link tokens, the upload and download routes | Tool replies |
 
-`results.py` turns task results and errors into MCP replies: a `message` ending in a next action,
-structured content, and `[category]` errors.
+`replies.py` holds a model for every reply, and each tool advertises its model's schema as its
+`outputSchema`. `results.py` turns task results and errors into MCP replies: `reply()` checks a
+reply's fields against its model and adds a `message` ending in a next action; a failure becomes
+an `isError` result with `[category]` text and the error envelope (`error.code` is the category,
+or `server_error`). The kit validates every success against its schema before sending it.
+[tool-contracts.md](tool-contracts.md) is that contract, written for programs.
 
 ## Backend client
 

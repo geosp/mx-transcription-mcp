@@ -19,12 +19,16 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from ..backend.errors import Category
 from ..backend.models import SubmitFields
 from ..tasks.common import TaskError
 
+UploadStatus = Literal[
+    "waiting", "receiving", "partial", "done", "failed", "partly_failed", "expired",
+    "partly_expired",
+]  # fmt: skip
 MAX_DOWNLOAD_LINKS = 500
 MAX_FILES_PER_LINK = 10
 _URL_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -65,7 +69,7 @@ class UploadGrant:
     busy: bool = False
     results: dict[str, dict[str, Any]] = field(default_factory=dict)  # file name -> outcome
 
-    def status(self, now: float) -> str:
+    def status(self, now: float) -> UploadStatus:
         if self.busy:
             return "receiving"
         if self.remaining and now >= self.expires_at:

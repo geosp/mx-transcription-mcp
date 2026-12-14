@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import AsyncIterator, Callable
+import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +15,19 @@ from mcp_types import ToolAnnotations
 from pydantic import SecretStr
 
 from mx_transcription_mcp.service import MxtMCPService
-from mx_transcription_mcp.tasks import refs
+from mx_transcription_mcp.tasks import discovery, refs
 
-from .conftest import asgi_service_for, call, call_error, mcp_client_for
+from .conftest import (
+    Discovery,
+    asgi_service_for,
+    assert_serves,
+    call,
+    call_error,
+    discovery_mode,
+    invoke,
+    mcp_client_for,
+    visible_tools,
+)
 from .fake_backend.app import FakeBackend, fake_audio, fake_video
 
 WriteFile = Callable[[str, bytes], Path]
@@ -36,8 +47,39 @@ def annotations_of(tool: Any) -> ToolAnnotations:
     return annotations
 
 
-async def test_the_stdio_catalog_and_its_annotations(client: Client[Any]) -> None:
-    tools = {tool.name: tool for tool in await client.list_tools()}
+async def test_the_in_process_server_serves_the_option_mode(
+    client: Client[Any], pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mode = discovery_mode()
+    assert mode == pytestconfig.getoption("--tool-discovery")  # the option reached the harnesses
+    assert_serves(mode, {t.name for t in await client.list_tools()})
+    # invoke() (under call() and call_error()) sends a service tool through call_tool exactly
+    # when the server serves dynamic discovery, and never wraps the kit's own tools.
+    sent: list[str] = []
+    real_call = client.call_tool
+
+    async def spy(name: str, arguments: dict[str, Any] | None = None, **options: Any) -> Any:
+        sent.append(name)
+        return await real_call(name, arguments, **options)
+
+    monkeypatch.setattr(client, "call_tool", spy)
+    await invoke(client, "describe_backend", {})
+    if mode == "dynamic":
+        await invoke(client, "search_tools", {"query": "describe_backend"})
+        await invoke(client, "get_instructions", {})
+        assert sent == ["call_tool", "search_tools", "get_instructions"]
+    else:
+        assert sent == ["describe_backend"]
+
+
+# Catalog tests read the advertised list, so they pin eager mode.
+
+
+async def test_the_stdio_catalog_and_its_annotations(
+    fake: FakeBackend, tmp_path: Path, roots: Path
+) -> None:
+    async with mcp_client_for(asgi_service_for(fake, tmp_path, tool_discovery="eager")) as mcp:
+        tools = {tool.name: tool for tool in await mcp.list_tools()}
     assert set(tools) == READ_TOOLS | {"transcribe_media", "get_artifact", "cancel_transcription"}
     notes = {name: annotations_of(tool) for name, tool in tools.items()}
     for name in READ_TOOLS:
@@ -55,14 +97,27 @@ async def test_the_stdio_catalog_and_its_annotations(client: Client[Any]) -> Non
         assert tool.description and len(tool.description) < 1200
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("discovery", ["eager", "dynamic"])
 async def test_delete_and_admin_tools_appear_only_when_enabled(
-    fake: FakeBackend, tmp_path: Path, roots: Path
+    fake: FakeBackend, tmp_path: Path, roots: Path, discovery: Discovery, enabled: bool
 ) -> None:
-    service = asgi_service_for(fake, tmp_path, enable_admin_tools=True, enable_delete_tools=True)
+    service = asgi_service_for(fake, tmp_path, tool_discovery=discovery,
+                               enable_admin_tools=enabled, enable_delete_tools=enabled)  # fmt: skip
     async with mcp_client_for(service) as mcp:
-        tools = {tool.name: tool for tool in await mcp.list_tools()}
-    assert tools["delete_transcription"].annotations.destructive_hint is True
-    assert tools["configure_engines"].annotations.destructive_hint is True
+        tools = await visible_tools(mcp)
+        error = await call_error(mcp, "delete_transcription", ref="r", confirm_ref="r")
+    optional = {"delete_transcription", "configure_engines"}
+    assert set(tools) == READ_TOOLS | {
+        "get_artifact",
+        "transcribe_media",
+        "cancel_transcription",
+    } | (optional if enabled else set())
+    if enabled:
+        assert all(tools[name]["annotations"]["destructiveHint"] is True for name in optional)
+        assert error.startswith("[invalid] ")  # it ran
+    else:
+        assert "Unknown tool: 'delete_transcription'" in error
 
 
 # -- describe_backend -----------------------------------------------------------------------
@@ -80,6 +135,14 @@ async def test_describe_backend_lists_engines_limits_and_server(
     assert out["upload"]["max_bytes"] == fake.max_bytes
     assert out["server"]["transport"] == "stdio" and out["server"]["max_wait_s"] == 60
     assert out["next_action"] and out["message"]
+
+
+async def test_describe_backend_reports_the_wait_limit_it_enforces(
+    client: Client[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(discovery, "MAX_WAIT_S", 30.0)
+    out = await call(client, "describe_backend")
+    assert out["server"]["max_wait_s"] == 30
 
 
 async def test_describe_backend_reports_an_unreachable_backend(tmp_path: Path, roots: Path) -> None:
@@ -344,7 +407,47 @@ async def test_list_pages_and_filters(client: Client[Any], fake: FakeBackend) ->
 
 async def test_list_is_bounded(client: Client[Any]) -> None:
     text = await call_error(client, "list_transcriptions", limit=500)
-    assert "50" in text
+    assert text.startswith("1 validation error for call[list_transcriptions]\nlimit"), text
+    assert "less than or equal to 50 " in text
+
+
+async def test_a_result_value_of_another_type_is_left_out(
+    client: Client[Any], fake: FakeBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="mx_transcription_mcp")
+    job = fake.add_job(status="complete")
+    result = fake.jobs[job]["result"]
+    result.update(language=3, segment_count="12", engine=7, warnings="abc", features=["x"])
+    ref = refs.make(job)
+    summary = (await call(client, "get_work_status", ref=ref))["result"]
+    assert not {"language", "segment_count", "warnings", "features"} & set(summary)
+    assert summary["engine"] == "faster-whisper" and summary["warning_count"] == 0
+    assert summary["word_count"] == result["word_count"]  # the values that fit stay
+    transcript = await call(client, "get_transcript", ref=ref)
+    assert not {"language", "segment_count"} & set(transcript["summary"])
+    listed = await call(client, "list_transcriptions")
+    assert "detected_language" not in listed["items"][0]
+    logged = {r.getMessage() for r in caplog.records if "a reply" in r.getMessage()}
+    assert logged == {
+        "left out language, segment_count, warnings, features from a reply: unexpected type",
+        "left out detected_language from a reply: unexpected type",
+        "replaced engine with the job's in a reply: unexpected type",
+    }
+
+
+async def test_a_null_result_engine_is_replaced_by_the_jobs(
+    client: Client[Any], fake: FakeBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="mx_transcription_mcp")
+    job = fake.add_job(status="complete")
+    fake.jobs[job]["result"]["engine"] = None
+    summary = (await call(client, "get_work_status", ref=refs.make(job)))["result"]
+    assert summary["engine"] == fake.jobs[job]["engine"]
+    del fake.jobs[job]["result"]["engine"]  # absent: the job's engine, as before, unlogged
+    summary = (await call(client, "get_work_status", ref=refs.make(job)))["result"]
+    assert summary["engine"] == fake.jobs[job]["engine"]
+    logged = [r.getMessage() for r in caplog.records if "a reply" in r.getMessage()]
+    assert logged == ["replaced engine with the job's in a reply: unexpected type"]
 
 
 # -- get_transcript -------------------------------------------------------------------------
@@ -443,8 +546,9 @@ async def test_cursors_are_checked(client: Client[Any], fake: FakeBackend, done:
 
 
 async def test_limits_are_enforced_by_the_schema(client: Client[Any], done: str) -> None:
-    assert await call_error(client, "get_transcript", ref=done, limit=201)
-    assert await call_error(client, "get_transcript", ref=done, max_chars=50_000)
+    for name, value in [("limit", 201), ("max_chars", 50_000)]:
+        text = await call_error(client, "get_transcript", ref=done, **{name: value})
+        assert text.startswith("1 validation error for call[get_transcript]\n" + name), text
 
 
 # -- get_artifact ---------------------------------------------------------------------------
@@ -523,18 +627,6 @@ async def test_a_cancel_that_arrives_too_late(client: Client[Any], fake: FakeBac
 
 
 # -- delete_transcription, configure_engines ------------------------------------------------
-
-
-@pytest.fixture
-async def admin_client(
-    fake: FakeBackend, tmp_path: Path, roots: Path, admin_key: str
-) -> AsyncIterator[Client[Any]]:
-    service = asgi_service_for(
-        fake, tmp_path, enable_admin_tools=True, enable_delete_tools=True,
-        backend_admin_key=SecretStr(admin_key),
-    )  # fmt: skip
-    async with mcp_client_for(service) as mcp:
-        yield mcp
 
 
 async def test_delete_needs_the_ref_repeated(admin_client: Client[Any], fake: FakeBackend) -> None:

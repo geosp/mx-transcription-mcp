@@ -23,7 +23,7 @@ from fastmcp import Client
 
 from mx_transcription_mcp.tasks import refs
 
-from .conftest import LiveServer
+from .conftest import DISCOVERY_TOOLS, LiveServer, assert_serves, discovery_mode, invoke, server_env
 from .fake_backend.app import FakeBackend, fake_audio
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,7 +94,7 @@ async def test_secrets_and_user_content_stay_out(
     texts: list[str] = []
 
     async def run(tool: str, **args: Any) -> None:
-        result = await live_client.call_tool(tool, args, raise_on_error=False)
+        result = await invoke(live_client, tool, args, raise_on_error=False)
         texts.append(json.dumps(result.structured_content or {}))
         texts.extend(getattr(c, "text", "") for c in result.content)
 
@@ -119,11 +119,11 @@ async def test_secrets_and_user_content_stay_out(
 
 
 class StdioSession:
-    """Speaks raw JSON-RPC to the real server over stdio and keeps every stdout line."""
+    """Speaks raw JSON-RPC to a server module over stdio and keeps every stdout line."""
 
-    def __init__(self, env: dict[str, str]) -> None:
+    def __init__(self, env: dict[str, str], module: str = "mx_transcription_mcp.server") -> None:
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "mx_transcription_mcp.server", "--mode", "stdio"],
+            [sys.executable, "-m", module, "--mode", "stdio"],
             cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True,
         )  # fmt: skip
@@ -147,6 +147,15 @@ class StdioSession:
 
     def _drain(self, stream: IO[str]) -> None:
         self.stderr.extend(stream)
+
+    def initialize(self) -> dict[str, Any]:
+        """The MCP handshake: `initialize`, then `notifications/initialized`; returns the result."""
+        result = self.request("initialize", {
+            "protocolVersion": mcp_types.LATEST_PROTOCOL_VERSION, "capabilities": {},
+            "clientInfo": {"name": "stdio-test", "version": "0"},
+        })  # fmt: skip
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        return result
 
     def send(self, message: dict[str, Any]) -> None:
         assert self.process.stdin is not None
@@ -196,25 +205,14 @@ def test_stdout_carries_only_mcp(fake: FakeBackend, live_fake: LiveServer, tmp_p
     roots.mkdir()
     media = roots / "talk.mp3"
     media.write_bytes(fake_audio(2))
-    env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("MCP_", "MX_TRANSCRIPTION_MCP_"))}  # fmt: skip
-    env |= {
-        "MX_TRANSCRIPTION_MCP_BACKEND_URL": live_fake.url,
-        "MX_TRANSCRIPTION_MCP_BACKEND_API_KEY": fake.api_key,
+    # discovery="shipped": this checks the shipped default, whatever the option.
+    env = server_env(live_fake.url, fake.api_key, discovery="shipped") | {
         "MX_TRANSCRIPTION_MCP_FILE_ROOTS": str(roots),
         "MX_TRANSCRIPTION_MCP_OUTPUT_DIR": str(tmp_path / "out"),
     }
     session = StdioSession(env)
     try:
-        init = session.request(
-            "initialize",
-            {
-                "protocolVersion": mcp_types.LATEST_PROTOCOL_VERSION,
-                "capabilities": {},
-                "clientInfo": {"name": "stdio-test", "version": "0"},
-            },
-        )
-        session.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        init = session.initialize()
         tools = session.request("tools/list", {})
         described = session.request(
             "tools/call", {"name": "call_tool",
@@ -227,12 +225,22 @@ def test_stdout_carries_only_mcp(fake: FakeBackend, live_fake: LiveServer, tmp_p
     finally:
         session.close()
     # The shipped default is the kit's dynamic discovery: only the search interface is listed.
-    assert {t["name"] for t in tools["tools"]} == {"search_tools", "call_tool", "get_instructions"}
+    assert {t["name"] for t in tools["tools"]} == DISCOVERY_TOOLS
     assert "search_tools" in init["instructions"]
     assert described["structuredContent"]["default_engine"] == "faster-whisper"
     assert submitted["structuredContent"]["ref"].startswith("transcription:")
     assert session.lines and non_mcp_lines(session.lines) == []
     assert fake.api_key not in "".join(session.stderr)
+
+
+def test_the_stdio_process_serves_the_option_mode(fake: FakeBackend, live_fake: LiveServer) -> None:
+    session = StdioSession(server_env(live_fake.url, fake.api_key))
+    try:
+        session.initialize()
+        tools = session.request("tools/list", {})
+    finally:
+        session.close()
+    assert_serves(discovery_mode(), {t["name"] for t in tools["tools"]})
 
 
 @pytest.mark.parametrize("line", ["not json\n", "{}\n", "[1, 2]\n"])

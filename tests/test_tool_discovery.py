@@ -1,6 +1,9 @@
-"""Dynamic tool discovery: the shipped mcp-service-kit 0.3 default.
+"""Dynamic tool discovery: the shipped mcp-service-kit default.
 
-Catalog tests run in eager mode (see conftest); these pin what a client sees in dynamic mode.
+The suite runs in the `--tool-discovery` mode (see conftest); these pin what a client sees in
+dynamic mode, and that eager mode still advertises the catalog. That a search entry equals the
+eager entry, and a proxied call the direct one, is checked on every transport in
+`test_tool_contracts.py`.
 Adapted from mx-tts-mcp `tests/test_tool_discovery.py` (fa2fd6c).
 """
 
@@ -19,10 +22,8 @@ from mx_transcription_mcp.auth import TOOL_SCOPES
 from mx_transcription_mcp.server import MxtMCPServer
 from mx_transcription_mcp.service import MxtMCPService
 
-from .conftest import asgi_service_for, mcp_client_for
+from .conftest import DISCOVERY_TOOLS, asgi_service_for, mcp_client_for
 from .fake_backend.app import FakeBackend
-
-DISCOVERY_TOOLS = {"search_tools", "call_tool", "get_instructions"}
 
 
 def dynamic_service(fake: FakeBackend, tmp_path: Path) -> MxtMCPService:
@@ -81,19 +82,12 @@ async def test_search_finds_hidden_tools(
     assert tool in found_names(result)
 
 
-async def test_a_proxied_call_returns_exactly_what_a_direct_call_returned(
-    dynamic_client: Client[Any],
+async def test_eager_mode_still_advertises_the_catalog(
+    fake: FakeBackend, tmp_path: Path, roots: Path
 ) -> None:
-    proxied = await dynamic_client.call_tool(
-        "call_tool", {"name": "describe_backend", "arguments": {}}
-    )
-    direct = await dynamic_client.call_tool("describe_backend", {})
-    assert proxied.structured_content == direct.structured_content
-
-
-async def test_eager_mode_still_advertises_the_catalog(client: Client[Any]) -> None:
-    assert "describe_backend" in {t.name for t in await client.list_tools()}
-    assert "file roots" in (client.instructions or "")
+    async with mcp_client_for(asgi_service_for(fake, tmp_path, tool_discovery="eager")) as mcp:
+        assert "describe_backend" in {t.name for t in await mcp.list_tools()}
+        assert "file roots" in (mcp.instructions or "")
 
 
 async def test_a_reserved_tool_name_refuses_start_up(

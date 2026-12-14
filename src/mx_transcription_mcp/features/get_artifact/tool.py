@@ -10,9 +10,10 @@ from mcp_types import ToolAnnotations
 from pydantic import Field
 
 from ...backend.errors import Category
-from ...results import reply, tool_errors
+from ...replies import GetArtifactLinkReply, GetArtifactSavedReply
+from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
-from ...tasks.artifacts import artifact_target, save_artifact
+from ...tasks.artifacts import artifact_target, linked_view, save_artifact
 from ...tasks.common import TaskError
 
 
@@ -20,6 +21,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     # Not read-only over stdio: it writes the file under the output folder.
     @context.tool(
         mcp,
+        output=GetArtifactLinkReply if context.http else GetArtifactSavedReply,
         annotations=ToolAnnotations(
             read_only_hint=context.http, destructive_hint=False, open_world_hint=False
         ),
@@ -47,7 +49,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         support) instead. File contents are never returned in the reply; use get_transcript
         to read the text.
         """
-        with tool_errors("get_artifact"):
+        with tool_errors("get_artifact") as call:
             async with context.backend.session() as api:
                 if context.http:
                     if save_as or overwrite:
@@ -60,15 +62,16 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                     link = context.download_link(
                         target.path, target.default_name, target.artifact.content_type
                     )
-                    linked = {**target.view(), **link}
-                    return reply(
+                    call.result = reply(
+                        GetArtifactLinkReply,
                         [
                             f"Download {link['filename']} ({target.artifact.size_bytes} bytes): "
                             f"{link['download_url']} (valid for {link['expires_in_s'] // 60} min)."
                         ],
-                        linked,
+                        linked_view(target, link),
                         "Give the user the link; it needs no token, so share it with care.",
                     )
+                    return tool_result(call)
                 saved = await save_artifact(
                     api,
                     ref,
@@ -77,8 +80,9 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                     save_as=save_as,
                     overwrite=overwrite,
                 )
-        lines = [
-            f"Saved {saved['format']} of {saved['ref']} to {saved['path']} "
-            f"({saved['size_bytes']} bytes, SHA-256 verified)."
-        ]
-        return reply(lines, saved, "Give the user the path.")
+            lines = [
+                f"Saved {saved['format']} of {saved['ref']} to {saved['path']} "
+                f"({saved['size_bytes']} bytes, SHA-256 verified)."
+            ]
+            call.result = reply(GetArtifactSavedReply, lines, saved, "Give the user the path.")
+        return tool_result(call)
