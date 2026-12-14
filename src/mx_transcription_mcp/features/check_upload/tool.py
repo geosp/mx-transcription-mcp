@@ -17,7 +17,7 @@ from ...replies import CheckUploadReply
 from ...results import reply, tool_errors, tool_result
 from ...service import ServiceContext
 from ...tasks.common import TaskError
-from ...tasks.transcribe import find_identical
+from ...tasks.transcribe import by_sha256, find_identical
 
 POLL_S = 0.5
 
@@ -73,7 +73,8 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                 try:
                     async with context.backend.session() as api:
                         for name, result in unsettled:
-                            job = await find_identical(api, grant.fields, result["sha256"], 200)
+                            sha = result["sha256"]
+                            job = await find_identical(api, grant.fields, by_sha256(sha), 200)
                             if job is not None:
                                 grant.results[name] = file_done(job, settled=True)
                 except BackendError:

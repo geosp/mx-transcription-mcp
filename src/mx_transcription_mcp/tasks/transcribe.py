@@ -28,10 +28,10 @@ import asyncio
 import hashlib
 import logging
 import mimetypes
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from ..backend.client import BackendClient, Submitted
 from ..backend.errors import BackendError, Category
@@ -44,12 +44,47 @@ from .status import job_view
 
 logger = logging.getLogger(__name__)
 
+T = TypeVar("T")
+
 KEY_PREFIX = "mxtm1-"
 _KEY_SALT = "mx-transcription-mcp/idempotency/v1\n"
 SUBMIT_ATTEMPTS = 3
 RESUBMIT_CHAIN = 3
 BACKOFF_S = (1.0, 2.0)
 FAILED = frozenset({"failed", "cancelled"})
+
+
+async def resend(
+    send: Callable[[], Awaitable[T]], tool: str, sleep: Callable[[float], Any]
+) -> tuple[T, int]:
+    """Run one submission, resending it whole on a lost connection or an uncoded 5xx.
+
+    The key makes a resend safe, so the job is never duplicated; returns the value and how many
+    tries it took. The giving-up message names `tool`, the one the caller should call again.
+    """
+    last: BackendError | None = None
+    for attempt in range(SUBMIT_ATTEMPTS):
+        try:
+            value = await send()
+            return value, attempt + 1
+        except BackendError as exc:
+            resendable = exc.category is Category.OUTCOME_UNKNOWN or (
+                exc.category is Category.BACKEND_UNAVAILABLE and exc.code is None
+            )
+            if not resendable:
+                raise
+            last = exc
+            logger.info("submission attempt %d got no answer; resending", attempt + 1)
+            if attempt + 1 < SUBMIT_ATTEMPTS:
+                await sleep(BACKOFF_S[min(attempt, len(BACKOFF_S) - 1)])
+    assert last is not None
+    raise TaskError(
+        Category.BACKEND_UNAVAILABLE,
+        f"the backend didn't answer the submission after {SUBMIT_ATTEMPTS} attempts",
+        f"Call {tool} again with the same arguments when the backend is back: the submission "
+        "carries the same Idempotency-Key, so the backend returns the job if one was created "
+        "and creates it only once if not.",
+    )
 
 
 def _key(material: str) -> str:
@@ -85,13 +120,14 @@ class Outcome:
     resubmitted_after: str | None = None
     uploads: int = 0
     warnings: list[str] = field(default_factory=list)
+    is_file: bool = True  # an upload counted bytes; a link job sends none, so it reports none
 
     def found(self) -> dict[str, Any]:
         """How the submission found or made the job, as transcribe_media and an upload's result
-        both state it."""
-        found: dict[str, Any] = {
-            "reused": self.reused, "replayed": self.replayed, "uploads": self.uploads,
-        }  # fmt: skip
+        both state it. A link job never uploads, so it carries no `uploads`."""
+        found: dict[str, Any] = {"reused": self.reused, "replayed": self.replayed}
+        if self.is_file:
+            found["uploads"] = self.uploads
         if self.resubmitted_after:
             found["resubmitted_after"] = refs.make(self.resubmitted_after)
         return found
@@ -106,13 +142,22 @@ def submitted_view(outcome: Outcome, job: TranscriptionJob, timed_out: bool) -> 
     return view
 
 
-async def find_identical(
-    api: BackendClient, fields: SubmitFields, source_sha256: str, scan_limit: int
-) -> TranscriptionJob | None:
-    """The newest recent job made from the same bytes and request, if one is in view.
+def by_sha256(sha: str) -> Callable[[TranscriptionJob], bool]:
+    """A `find_identical` source match for a file's SHA-256."""
+    return lambda job: job.source.sha256 == sha
 
-    Best effort: if the listing fails, the submission's key still converges.
-    """
+
+async def find_identical(
+    api: BackendClient,
+    fields: SubmitFields,
+    match: Callable[[TranscriptionJob], bool],
+    scan_limit: int,
+) -> TranscriptionJob | None:
+    """The newest recent job made from the same source and request, if one is in view.
+
+    `match` says how the source compares (a file's SHA-256, a link's URL); the request is
+    compared here. Best effort: if the listing fails, the submission's key still converges.
+    """  # fmt: skip
     if scan_limit <= 0:
         return None
     try:
@@ -120,7 +165,7 @@ async def find_identical(
     except BackendError:
         return None
     for job in page.items:  # newest first
-        if job.source.sha256 == source_sha256 and fields.matches(job):
+        if match(job) and fields.matches(job):
             return job
     return None
 
@@ -149,8 +194,8 @@ async def _submit_file(
     sleep: Callable[[float], Any],
 ) -> tuple[Submitted, str, int]:
     """Send the file, resending it whole on a lost connection or an uncoded 5xx."""
-    last: BackendError | None = None
-    for attempt in range(SUBMIT_ATTEMPTS):
+
+    async def attempt() -> tuple[Submitted, str]:
         upload = MultipartUpload(
             fields.form(),
             source.name,
@@ -159,27 +204,11 @@ async def _submit_file(
             limit,
             declared_size=source.size,
         )
-        try:
-            submitted = await api.submit(key, upload.stream(), upload.headers)
-            return submitted, upload.sha256, attempt + 1
-        except BackendError as exc:
-            resendable = exc.category is Category.OUTCOME_UNKNOWN or (
-                exc.category is Category.BACKEND_UNAVAILABLE and exc.code is None
-            )
-            if not resendable:
-                raise
-            last = exc
-            logger.info("submission attempt %d got no answer; resending", attempt + 1)
-            if attempt + 1 < SUBMIT_ATTEMPTS:
-                await sleep(BACKOFF_S[min(attempt, len(BACKOFF_S) - 1)])
-    assert last is not None
-    raise TaskError(
-        Category.BACKEND_UNAVAILABLE,
-        f"the backend didn't answer the submission after {SUBMIT_ATTEMPTS} attempts",
-        "Call transcribe_media again with the same arguments when the backend is back: the "
-        "submission carries the same Idempotency-Key, so the backend returns the job if one was "
-        "created and creates it only once if not.",
-    )
+        submitted = await api.submit(key, upload.stream(), upload.headers)
+        return submitted, upload.sha256
+
+    (submitted, sent_sha), attempts = await resend(attempt, "transcribe_media", sleep)
+    return submitted, sent_sha, attempts
 
 
 async def submit_local(
@@ -241,34 +270,76 @@ async def find_or_submit(
     """
     sleep = sleep or asyncio.sleep
     sha = source.sha256
-    existing = await find_identical(api, fields, sha, scan_limit)
+
+    async def send(key: str) -> tuple[Submitted, int, list[str]]:
+        submitted, sent_sha, attempts = await _submit_file(
+            api, key, source, fields, limit, on_progress, sleep
+        )
+        warnings = (
+            [
+                "the file changed between hashing and uploading; the backend has the bytes "
+                "that were sent"
+            ]
+            if sent_sha != sha
+            else []
+        )
+        return submitted, attempts, warnings
+
+    return await find_or_submit_shared(
+        api,
+        fields,
+        match=by_sha256(sha),
+        key_for=lambda after: idempotency_key(fields, sha, after),
+        send=send,
+        tool="transcribe_media",
+        is_file=True,
+        resubmit=resubmit,
+        scan_limit=scan_limit,
+        on_stage=on_stage,
+    )
+
+
+async def find_or_submit_shared(
+    api: BackendClient,
+    fields: SubmitFields,
+    *,
+    match: Callable[[TranscriptionJob], bool],
+    key_for: Callable[[str | None], str],
+    send: Callable[[str], Awaitable[tuple[Submitted, int, list[str]]]],
+    tool: str,
+    is_file: bool,
+    resubmit: bool = False,
+    scan_limit: int = 200,
+    on_stage: Callable[[str], Any] | None = None,
+) -> Outcome:
+    """Find an identical recent job, or make one; the chain both the file and link paths run.
+
+    `match` compares the source, `key_for` derives the idempotency key for a resubmit-after id,
+    and `send(key)` performs one (possibly resent) submission, returning the reply, how many
+    tries it took and any warnings. No logging here takes a link or a path.
+    """
+    existing = await find_identical(api, fields, match, scan_limit)
     after: str | None = None
     if existing is not None:
         if existing.status not in FAILED or not resubmit:
             logger.info("transcribe: reusing job %s (%s)", existing.id, existing.status)
-            return Outcome(existing, reused=True)
+            return Outcome(existing, reused=True, is_file=is_file)
         after = existing.id
     if on_stage is not None:
         await on_stage("uploading")
     uploads = 0
     outcome: Outcome | None = None
     for _ in range(RESUBMIT_CHAIN):
-        key = idempotency_key(fields, sha, after)
-        submitted, sent_sha, attempts = await _submit_file(
-            api, key, source, fields, limit, on_progress, sleep
-        )
+        submitted, attempts, warnings = await send(key_for(after))
         uploads += attempts
         outcome = Outcome(
             submitted.job,
             replayed=submitted.replayed,
             resubmitted_after=after,
             uploads=uploads,
+            warnings=warnings,
+            is_file=is_file,
         )
-        if sent_sha != sha:
-            outcome.warnings.append(
-                "the file changed between hashing and uploading; the backend has the bytes "
-                "that were sent"
-            )
         job = submitted.job
         logger.info(
             "transcribe: job %s %s (replayed=%s, uploads=%d)",
