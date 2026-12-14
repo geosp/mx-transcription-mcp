@@ -37,7 +37,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
   general `backend_incompatible` action keeps `7b50f16`; docs/baseline-status.md stays as a
   record (R5, R6, R8, D3, D4). Verify: tests/test_contract.py, including the two new tests and
   `test_every_documented_error_code_is_mapped`, passes on the new pin.
-- [ ] 1.2 Fake backend: the `from-url` route and the URL-job helpers task 0.1's tests use; an
+- [x] 1.2 Fake backend: the `from-url` route and the URL-job helpers task 0.1's tests use; an
   older backend stays the `older_backend` transport, since the fake's replies must match the
   pin (R2–R8). Verify: the fake's teardown validation passes on every new route.
 
