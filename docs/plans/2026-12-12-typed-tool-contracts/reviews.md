@@ -199,3 +199,6 @@ The project keeps its lasting decisions in `docs/decision-log.md` (it has no ADR
 Created, each confirmed by the owner: D16 (from D4: reply schemas per transport, with branch clauses, left open), D17 (from D5: reply schemas never stricter than the backend client), D18 (from D8: a contracts page generated from the reply models).
 
 Not recorded: D3 (one reply-model module) and D7 (the discovery switch and contract tests) are structure the code and CI already enforce; D9 (release `v0.2.0`) is a one-time step.
+
+## 2026-12-14 · task 4.2 done after the waiver
+PR #2 merged as `5bd5d16`. `v0.2.0` is tagged on that commit and published as a GitHub release whose notes are the changelog's 0.2.0 section, linking the contracts page, its Upgrading section and fix-forward and rollback: https://github.com/geosp/mx-transcription-mcp/releases/tag/v0.2.0. `gh release view v0.2.0` shows the notes on the merge commit. The waiver logged at phase 03's done step no longer stands for anything.
