@@ -6,7 +6,7 @@ branch: feat/3-transcribe-url
 base: 4acbe49328260e021a028d217b8838d320a4fe03
 delivers: [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18]
 design_review: { status: passed, rounds: 2, last: 2026-12-14 }
-impl_review: { status: none, rounds: 0, last: null }
+impl_review: { status: passed, rounds: 1, last: 2026-12-14 }
 approved: 2026-12-14
 ---
 
