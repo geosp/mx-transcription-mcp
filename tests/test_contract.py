@@ -194,6 +194,42 @@ async def test_every_fake_reply_validates(fake: FakeBackend) -> None:
         await http.post(f"/api/v1/transcriptions/{queued}/cancel")
         await http.delete(f"/api/v1/transcriptions/{fake.add_job(status='running')}")
         await http.delete(f"/api/v1/transcriptions/{failed}")
+        # URL ingestion: the from-url route with a new job, a replay, a conflict and every refusal.
+        url_headers = {"Idempotency-Key": "u1"}
+        created = await http.post(
+            "/api/v1/transcriptions/from-url",
+            json={"url": "https://example.org/a.mp3", "language": "es"},
+            headers=url_headers,
+        )
+        assert created.status_code == 202
+        replay = await http.post(
+            "/api/v1/transcriptions/from-url",
+            json={"url": "https://example.org/a.mp3", "language": "es"},
+            headers=url_headers,
+        )
+        assert replay.status_code == 200 and replay.headers["Idempotent-Replayed"] == "true"
+        clash = await http.post(
+            "/api/v1/transcriptions/from-url",
+            json={"url": "https://example.org/b.mp3"},
+            headers=url_headers,
+        )
+        assert clash.json()["code"] == "idempotency_conflict"
+        ftp = await http.post("/api/v1/transcriptions/from-url", json={"url": "ftp://e.org/a.mp3"})
+        assert ftp.json()["code"] == "validation_error"
+        loop = await http.post(
+            "/api/v1/transcriptions/from-url", json={"url": "http://127.0.0.1/a.mp3"}
+        )
+        assert loop.json()["code"] == "validation_error"
+        creds = await http.post(
+            "/api/v1/transcriptions/from-url", json={"url": "https://u:p@e.org/a.mp3"}
+        )
+        assert creds.json()["code"] == "validation_error"
+        fake.url_ingestion = False
+        off = await http.post(
+            "/api/v1/transcriptions/from-url", json={"url": "https://e.org/a.mp3"}
+        )
+        assert off.status_code == 409 and off.json()["code"] == "ingestion_disabled"
+        fake.url_ingestion = True
     statuses = {(r.route, r.status) for r in fake.replies}
     assert len(statuses) >= 20
     for reply in fake.replies:
