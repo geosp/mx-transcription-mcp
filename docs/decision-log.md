@@ -2,7 +2,8 @@
 
 Significant decisions, newest last. Each says what was decided, why, and what it costs. D1 to D12
 are the baseline's; D13 to D18 come from the
-[typed tool contracts plan](plans/2026-12-12-typed-tool-contracts/plan.md).
+[typed tool contracts plan](plans/2026-12-12-typed-tool-contracts/plan.md); D19 to D21 from the
+[transcribe_url plan](plans/2026-12-14-transcribe-url/plan.md).
 
 ## D1. Stateless layer over backend state
 
@@ -204,3 +205,41 @@ the page (payloads, the error envelope, cursors, versioning, migration) is writt
 **Why.** Clients such as mx-knowledge pin the contract, and hand-written tables drift from the
 models. **Cost.** A change to any reply model or field description means regenerating the page
 in the same change.
+
+## D19. The link as given, and a reuse scan by exact url
+
+**Decision.** The URL idempotency key is the file key function run over
+`{engine, formats, language, options, url: <link as trimmed>, word_timestamps}`. The reuse scan
+matches an earlier job's `source.url` exactly as submitted. A call follows at most 3 chained keys
+from where the scan starts it, at the newest failed job.
+
+**Why.** Reimplementing the backend's link normalization here would merge links the backend keeps
+apart, and the merged one would meet a lasting `409 idempotency_conflict` from its own key. Without
+a scan every call would start at the base key, so a link that failed three times would replay its
+third failure forever. **Cost.** The same media spelled differently makes a second job; agents pass
+the link they were given, so this is rare.
+
+## D20. Nullable source fields, `url` added
+
+**Decision.** In the backend client and the reply models, a job's `filename`, `size_bytes` and
+`sha256` stay required keys that may be null (a URL job while its download is in flight), and
+`url` is present only on URL jobs.
+
+**Why.** The backend pin made those fields nullable, so a strict model would fail whole replies
+that work. Dropping the keys instead is just as breaking for a pinned schema and hides the reason,
+and a `""` or `0` placeholder would be false data. D17 already says reply schemas stay no
+stricter than the backend client. **Cost.** Everything that shows a job's source must handle the
+nulls, and the contracts page names the fields that can be null.
+
+## D21. Links are shown as given, and never logged
+
+**Decision.** Replies show a URL job's `source.url` exactly as it was submitted, to every client.
+The tool's description, the server's instructions and the docs warn that links are visible, and no
+log line holds one.
+
+**Why.** Every client of a server already shares one backend account and sees every job and file
+name, so hiding a link from the others would need a second reply shape (against D16) and would not
+help: two YouTube links to one video differ only in their query. The owner accepted the exposure
+and asked for the warning instead. **Cost.** A link that carries an access token is readable by
+every client of the server; the warning, and refusing credentials in a file path, are the
+mitigation.

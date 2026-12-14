@@ -1,6 +1,6 @@
 # Tools
 
-mx-transcription-mcp exposes ten tools. Eight are always registered; `check_upload` exists only
+mx-transcription-mcp exposes eleven tools. Nine are always registered; `check_upload` exists only
 over HTTP; `delete_transcription` and `configure_engines` exist only when the operator turns them
 on. Every tool needs a token scope over HTTP. Over stdio the local user is trusted.
 
@@ -8,6 +8,7 @@ on. Every tool needs a token scope over HTTP. Over stdio the local user is trust
 |---|---|---|---|---|---|
 | `describe_backend` | read | yes | | yes | both |
 | `transcribe_media` | write | | no | yes | both |
+| `transcribe_url` | write | | no | yes | both |
 | `get_work_status` | read | yes | | | both |
 | `list_transcriptions` | read | yes | | yes | both |
 | `get_transcript` | read | yes | | yes | both |
@@ -17,16 +18,19 @@ on. Every tool needs a token scope over HTTP. Over stdio the local user is trust
 | `delete_transcription` | delete | | yes | no | `MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS=true` |
 | `configure_engines` | admin | | yes | yes | `MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS=true` |
 
-Every tool declares `openWorldHint: false`: it reaches one configured backend, never the open web.
+Every tool but `transcribe_url` declares `openWorldHint: false`: it reaches one configured
+backend, never the open web. `transcribe_url` declares `true`: it hands a link to the backend,
+which fetches it from wherever it points.
 
 ## How clients find the tools
 
 The server uses mcp-service-kit's default dynamic discovery. A client first sees three tools:
 `search_tools`, `call_tool` and `get_instructions`. It searches by task ("transcribe audio file",
-"read transcript", "download subtitles") and calls the tool it finds through `call_tool`. The
-initialize reply carries short guidance; `get_instructions` returns the full workflow and file
-rules. Scopes apply to `call_tool` too: a token without `write` can neither find nor call
-`transcribe_media` (`tests/test_http.py::test_scopes_hold_through_dynamic_call_tool`).
+"transcribe a video link", "read transcript", "download subtitles") and calls the tool it finds
+through `call_tool`. The initialize reply carries short guidance; `get_instructions` returns the
+full workflow and file rules. Scopes apply to `call_tool` too: a token without `write` can
+neither find nor call `transcribe_media`
+(`tests/test_http.py::test_scopes_hold_through_dynamic_call_tool`).
 
 `MCP_TOOL_DISCOVERY=eager` advertises the full list instead, for clients that need it.
 
@@ -81,13 +85,16 @@ Backend error codes with a more specific next action: `unsupported_capability`,
 
 A **job failure** is not a tool error: `get_work_status` returns `status: failed` with the
 backend's `error.code` and a next action for each code. `media_invalid` and `media_too_long` say to
-fix the file; `engine_unavailable`, `engine_timeout`, `engine_invalid_response`,
+fix the file; `media_unavailable` and `media_too_large` are a link the backend couldn't fetch or
+that came in too big; `engine_unavailable`, `engine_timeout`, `engine_invalid_response`,
 `transcript_invalid`, `workflow_lost` and `internal_error` say how to resubmit with
-`transcribe_media(..., resubmit=true)`.
+`transcribe_media(..., resubmit=true)` or `transcribe_url(..., resubmit=true)`, whichever made the
+job.
 
 ## describe_backend()
 
-Versions, readiness, the default and enabled engines, artifact formats and upload limits (bytes,
+Versions, readiness, the default and enabled engines, artifact formats, URL ingestion (its
+limits, or `null` when the backend doesn't take links) and upload limits (bytes,
 duration, extensions), and for each engine its state, model, health error (scrubbed), and live
 capabilities: languages, language detection, word timestamps, segment timestamps, diarization,
 translation, progress events, maximum audio length and declared options with their types and
@@ -132,9 +139,53 @@ extension; the file must be non-empty and under the byte limit. A refusal upload
 Replies carry the ref, status, stage, progress, source (name, size, SHA-256, duration, whether it
 has video), `reused`, `replayed`, `uploads` (how many times the bytes were sent) and `waited_out`.
 
+## transcribe_url(...)
+
+| Argument | Meaning |
+|---|---|
+| `url` | an http(s) link the backend will download (a video or audio URL); not a local path and not an upload link |
+| `language` | ISO 639-1 code; omit or `auto` to detect |
+| `word_timestamps` | Also time each word (the engine must support it) |
+| `formats` | From `json`, `txt`, `srt`, `vtt`; default all; `json` is always made |
+| `engine` | Engine name; omit for the default |
+| `options` | Engine options listed by `describe_backend`, such as `{"beam_size": 5}` |
+| `resubmit` | If the same link and settings already failed or were cancelled, submit a new job |
+| `wait_s` | 0 to 60 s to wait for the job to finish after submitting |
+
+**The backend fetches the link; this server never opens it.** The link must be http(s), carry no
+user name or password, be 2048 characters or fewer, and name a public address: the backend
+refuses a literal private, loopback, link-local or reserved host. A link it refuses makes no
+job. `transcribe_media` refuses a `path` or `file_names` entry that starts with `http://` or
+`https://`, naming this tool.
+
+**Checked before anything is sent.** First whether the backend takes links at all, from its
+capabilities: one too old to report `url_ingestion` is `backend_incompatible`, one with links
+turned off is `conflict` with the backend code `ingestion_disabled`. Then the engine's live
+capabilities, exactly as `transcribe_media` checks them.
+
+**Idempotent.** The key comes from the trimmed link plus the fields the backend fingerprints,
+through the same key function a file uses, so a repeat returns the same job and never a second
+one: `reused: true` when the reuse scan finds an identical job by its `source.url`, `replayed:
+true` when the backend recognises the key after a lost reply. `resubmit=true` after a failure or
+a cancellation chains onto a new job, as with a file. The scan matches the link exactly as
+given; the same video spelled differently is a second job.
+
+While the download is in flight the job's stage is `downloading` and its source's file fields are
+null; a complete URL job has the file name the backend's fetcher gave the download. `get_artifact`
+and `get_transcript` work on it like any other job.
+
+**A link is visible to every client of this server**, as file names are: everyone shares one
+backend account and sees the same transcriptions. Send only links that are safe to share. A link
+never appears in this server's logs.
+
+Replies carry the ref, status, stage, progress, source (its `url`, plus name, size, SHA-256,
+duration and whether it has video once the download lands), `reused`, `replayed`,
+`resubmitted_after` and `waited_out`. Over HTTP the reply is the same: there is no upload step.
+
 ## get_work_status(ref, wait_s=0)
 
-The job's status, stage, progress and source; for a finished job, a result summary (language and
+The job's status, stage, progress and source (a URL job's names its link, and its file fields are
+null until the download lands); for a finished job, a result summary (language and
 its source and probability, duration, segment, word and character counts, model, inference time,
 feature presence and backend warnings); for a failed one, the error code, message and next action.
 A deleted or unknown job is `status: deleted` or `not_found`, not an error.
@@ -142,7 +193,8 @@ A deleted or unknown job is `status: deleted` or `not_found`, not an error.
 ## list_transcriptions(status=None, limit=20, offset=0)
 
 Newest first, at most 50 per call, with `next_offset` while more remain. Each item has its ref,
-status, file name, size, duration and detected language.
+status, file name, size, duration and detected language. A URL job's line names its link, cut to
+80 characters.
 
 ## get_transcript(ref, ...)
 

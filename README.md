@@ -1,16 +1,19 @@
 # mx-transcription-mcp
 
 An MCP server that lets AI agents use mx-transcription, a self-hosted
-speech-to-text backend: check its engines and languages, submit audio or video, follow progress,
-read transcripts in bounded pieces, and get transcript and subtitle files (JSON, TXT, SRT, VTT).
+speech-to-text backend: check its engines and languages, submit a file or a link the backend
+downloads, follow progress, read transcripts in bounded pieces, and get transcript and subtitle
+files (JSON, TXT, SRT, VTT).
 
 It is a stateless layer over the backend's REST and SSE API. It never transcribes, never loads a
 model, and never summarizes or searches transcripts: the agent does that with the text it reads.
 
 - **Transports:** stdio for a local client (Claude Code, Claude Desktop), Streamable HTTP with
   scoped tokens for remote clients.
-- **Safe to retry:** calling `transcribe_media` again with the same file and settings returns the
-  same transcription, even after a lost reply or a timeout.
+- **Safe to retry:** calling `transcribe_media` or `transcribe_url` again with the same input and
+  settings returns the same transcription, even after a lost reply or a timeout.
+- **Links too:** `transcribe_url` hands a media URL to the backend, which fetches it; this server
+  never opens the link.
 - **Checked first:** a language, option or feature the engine can't do is refused before any
   upload.
 - **Bounded:** transcripts come in pieces with cursors; files are saved (stdio) or linked (HTTP),
@@ -35,6 +38,7 @@ Then ask the agent to transcribe a file in `~/Recordings`.
 |---|---|
 | `describe_backend` | Engines, their state and live capabilities, formats and upload limits |
 | `transcribe_media` | Submit a file (stdio: a path; HTTP: an upload link), idempotently, optionally waiting |
+| `transcribe_url` | Submit a link the backend downloads (a video or audio URL), idempotently, optionally waiting |
 | `get_work_status` | Status, stage and progress, waiting up to 60 s |
 | `list_transcriptions` | Recent transcriptions and their refs |
 | `get_transcript` | A summary and one bounded piece: segments, text or a time range |

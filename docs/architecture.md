@@ -82,6 +82,16 @@ lost reply by the streamed hash. With `MX_TRANSCRIPTION_MCP_SPOOL_UPLOADS=true` 
 saved to a private temporary file and hashed, and then follows steps 3 to 4 exactly as a local
 file does (`tasks/transcribe.py::find_or_submit`), so the same file through any link is one job.
 
+## Submitting a link
+
+`transcribe_url` never fetches anything: `tasks/transcribe_url.py` checks the link's shape (http
+or https, no credentials, 2048 characters or fewer), then the backend's `url_ingestion`
+capability, before the engine checks, and `POST`s `from-url` with a key built by the same key
+function a file uses, over the trimmed link plus the fingerprinted fields. The reuse scan matches
+an earlier job's `source.url` exactly, and the resend and resubmit-chain loops are shared with
+the file path (`tasks/transcribe.py`), so a lost reply converges the same way. A link never
+reaches a log line, and replies show it as given, to every client.
+
 ## Bounded output
 
 Transcripts come in pieces: at most 200 segments (50 with word timings) and at most 20,000

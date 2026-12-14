@@ -78,6 +78,18 @@ Calling `transcribe_media` again with the same file and settings returns the sam
 so a timeout or a lost reply never makes a duplicate. Refs (`transcription:<id>`) stay valid across
 sessions; `list_transcriptions` finds earlier work.
 
+### A link instead of a file
+
+Ask, for example, "Transcribe https://example.org/talk.mp3 and get me the subtitles". The agent
+finds `transcribe_url` the same way and calls it (`transcribe_url(url=..., wait_s=60)`): the
+backend downloads the media, so this server never opens the link. The job's stage is
+`downloading` until the media lands, then it runs like a file job, and a repeat call returns the
+same transcription. `transcribe_media` refuses a link and points at this tool instead.
+
+Everyone using the server shares one backend account, so the link shows in `list_transcriptions`
+and in job replies for every client: send only links that are safe to share, and never one that
+carries an access token.
+
 ## Use it over HTTP on your own machine
 
 ```bash

@@ -3,6 +3,39 @@
 Notable changes to mx-transcription-mcp, newest first. Version numbers follow the rules in
 [docs/tool-contracts.md](docs/tool-contracts.md#versioning).
 
+## 0.2.1 · 2026-12-14
+
+Transcribe a link: `transcribe_url` hands a media URL to the backend, which downloads it. This
+server never opens the link, and every tool learned to show the jobs it makes.
+
+### Added
+
+- `transcribe_url(url, ...)`: a link the backend fetches, with the same capability checks,
+  idempotency and waiting as `transcribe_media`. A repeat with the same link and settings returns
+  the same job. Its reply is the same on both transports. It needs the `write` scope and warns
+  that a link is visible to every client of the server ([docs/tool-contracts.md](docs/tool-contracts.md#links)).
+- URL jobs in every tool: `source.url` on a URL job, the `downloading` stage, a complete URL
+  job's fetcher-given file name, the link in `list_transcriptions` lines (cut to 80 characters),
+  and an artifact name that falls back to `transcript` when a job has no file name.
+- `describe_backend` reports the backend's `url_ingestion` (its limits, or `null` when it doesn't
+  take links).
+- Job failures `media_unavailable` and `media_too_large` carry next actions, worded for a link,
+  and resubmit guidance on a URL job names `transcribe_url`.
+- The contract client's `--link`: submit a link, wait, read the transcript, and check that a
+  repeat returns the same ref.
+- `serverInfo.version` reports `0.2.1`.
+
+### Changed
+
+- The backend pin moved to mx-transcription `c173370`, the version that adds
+  `POST /api/v1/transcriptions/from-url`.
+- Loosened schemas (the fields named here became `string | null` / gained the `url` key): a job's
+  `source.filename`, `source.size_bytes` and `source.sha256`, and the same fields of
+  `FullJobSource` and `TranscriptSource`; `source.url` is present only on URL jobs. A URL job
+  holds nulls there until its download lands.
+- `transcribe_media` refuses an http(s) `path` or `file_names` entry and points at
+  `transcribe_url`.
+
 ## 0.2.0 · 2026-12-13
 
 The first release. The tools' replies become a typed contract that a program can use without

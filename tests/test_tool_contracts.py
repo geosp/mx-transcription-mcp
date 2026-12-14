@@ -227,7 +227,7 @@ async def test_each_tool_advertises_its_reply_models_schema(cell: Cell) -> None:
 
 @every_cell()
 async def test_each_cell_answers(cell: Cell) -> None:
-    assert cell.server["version"] == __version__ == "0.2.0"  # this plan's release (D9)
+    assert cell.server["version"] == __version__ == "0.2.1"  # this plan's release (D7)
     result = await cell.call("describe_backend", {})
     assert result.get("isError", False) is False, result
     transport = "http" if cell.transport == "http" else "stdio"
