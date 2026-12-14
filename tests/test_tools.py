@@ -332,6 +332,15 @@ async def test_stdio_refuses_file_names(client: Client[Any], fake: FakeBackend) 
     assert "path" in text and fake.uploads == 0
 
 
+async def test_a_link_in_path_goes_to_transcribe_url(
+    client: Client[Any], fake: FakeBackend
+) -> None:
+    for link in ("https://example.com/talk.mp4", "http://example.com/watch"):
+        text = await call_error(client, "transcribe_media", path=link)
+        assert text.startswith("[invalid]") and "transcribe_url" in text
+    assert fake.uploads == 0 and fake.submissions == []
+
+
 async def test_media_the_backend_rejects_is_reported(
     client: Client[Any], fake: FakeBackend, write_file: WriteFile
 ) -> None:

@@ -69,6 +69,7 @@ async def test_get_instructions_returns_the_detailed_rules(dynamic_client: Clien
     ("query", "tool"),
     [
         ("transcribe audio file", "transcribe_media"),
+        ("transcribe a video link", "transcribe_url"),
         ("read transcript text", "get_transcript"),
         ("download subtitles srt", "get_artifact"),
         ("job status wait", "get_work_status"),
@@ -82,12 +83,29 @@ async def test_search_finds_hidden_tools(
     assert tool in found_names(result)
 
 
+async def test_a_video_link_search_returns_transcribe_url_first(
+    dynamic_client: Client[Any],
+) -> None:
+    result = await dynamic_client.call_tool("search_tools", {"query": "transcribe a video link"})
+    assert found_names(result)[0] == "transcribe_url"
+
+
+async def test_the_instructions_send_links_to_transcribe_url(
+    dynamic_client: Client[Any],
+) -> None:
+    assert "transcribe a video link" in (dynamic_client.instructions or "")
+    result = await dynamic_client.call_tool("get_instructions", {})
+    text = "".join(c.text for c in result.content if hasattr(c, "text"))
+    assert "transcribe_url" in text
+
+
 async def test_eager_mode_still_advertises_the_catalog(
     fake: FakeBackend, tmp_path: Path, roots: Path
 ) -> None:
     async with mcp_client_for(asgi_service_for(fake, tmp_path, tool_discovery="eager")) as mcp:
         assert "describe_backend" in {t.name for t in await mcp.list_tools()}
         assert "file roots" in (mcp.instructions or "")
+        assert "transcribe_url" in (mcp.instructions or "")
 
 
 async def test_a_reserved_tool_name_refuses_start_up(

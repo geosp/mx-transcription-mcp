@@ -367,6 +367,15 @@ async def test_unsafe_or_unsupported_names_are_refused(owner: Client[Any], name:
     assert (await call_error(owner, "transcribe_media", file_names=[name])).startswith("[invalid]")
 
 
+async def test_a_link_goes_to_transcribe_url(owner: Client[Any], fake: FakeBackend) -> None:
+    for name in ("https://example.com/talk.mp4", "http://example.com/watch"):
+        text = await call_error(owner, "transcribe_media", file_names=[name])
+        assert text.startswith("[invalid]") and "transcribe_url" in text
+    text = await call_error(owner, "transcribe_media", path="https://example.com/talk.mp4")
+    assert text.startswith("[invalid]") and "transcribe_url" in text and "file_names" not in text
+    assert fake.writes() == []
+
+
 async def test_requests_are_checked_before_a_link_is_made(
     owner: Client[Any], fake: FakeBackend
 ) -> None:

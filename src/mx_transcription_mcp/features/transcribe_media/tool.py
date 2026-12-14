@@ -24,6 +24,17 @@ from ...tasks.transcribe import submit_local, submitted_view
 Format = Literal["json", "txt", "srt", "vtt"]
 
 
+def refuse_links(path: str | None, file_names: list[str] | None) -> None:
+    """A link is transcribe_url's input, not a file: refuse it before every other check (R15)."""
+    for value in (path, *(file_names or [])):
+        if value is not None and value.lower().startswith(("http://", "https://")):
+            raise TaskError(
+                Category.INVALID,
+                f"'{value}' is a link, not a file",
+                "Call transcribe_url with this link; nothing was submitted.",
+            )
+
+
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
         mcp,
@@ -96,6 +107,7 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
         an upload link instead, for the user to upload the files.
         """
         with tool_errors("transcribe_media") as call:
+            refuse_links(path, file_names)
             context.refuse_local_path(path)
             async with context.backend.session() as api:
                 checked = await check_submission(
