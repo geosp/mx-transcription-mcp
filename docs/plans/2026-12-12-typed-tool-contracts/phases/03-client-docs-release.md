@@ -49,7 +49,7 @@ is generated from the code, the owner's live run is recorded, and `v0.2.0` is re
 
 ### 3. Live check (owner-run)
 
-- [ ] 3.1 Add the live runbook and a record template to the demo's `README.md` (stdio and HTTP,
+- [x] 3.1 Add the live runbook and a record template to the demo's `README.md` (stdio and HTTP,
   each in both modes, against the stack in `docs/demos/README.md`); the owner runs it and commits
   the record (notes.md#live). Verify: the record shows every reply validated on both transports
   and in both modes, holds no token, key or local path, and carries the owner's sign-off.
