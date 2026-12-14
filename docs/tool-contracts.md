@@ -188,6 +188,28 @@ It serves `Range` requests. Compare the bytes with
 `size_bytes` and `sha256`. Links live in the server's memory: a restart ends the open ones, and a
 new call makes a new link.
 
+## Links
+
+Here a *link* is a media URL `transcribe_url` hands to the backend, which fetches it; this
+server never opens it. Don't confuse these with the upload and download links above, which the
+server does make and serve.
+
+- A URL job's `source` carries its `url`. Until the download lands, `filename`, `content_type`,
+  `size_bytes` and `sha256` are `null`, the stage is `downloading` and `duration_seconds` and
+  `has_video` are `null`; a complete URL job has the file name its fetcher gave the download.
+  A file job has no `url` key at all. Read them as the schema says (`string | null`), never as
+  "a job always has a file name".
+- Calling `transcribe_url` again with the same link and settings returns the same job
+  (`reused` or `replayed`), never a second one, as with a file. The reuse scan matches the
+  link exactly as given; a different spelling is a different job.
+- A URL job fails with the backend codes `media_unavailable` (the link could not be fetched)
+  or `media_too_large`; the failure's `details.next_action` is worded for a link and names
+  `transcribe_url` for a retry. A backend without URL ingestion, or with it turned off, is
+  refused before anything is sent (`backend_incompatible`, or `conflict` with the backend code
+  `ingestion_disabled`).
+- Everyone using the server sees every transcription, so a link shown by `list_transcriptions`
+  or a job reply is visible to every client of it.
+
 ## Cursors and bounds
 
 `get_transcript` returns one bounded piece and, while more is left, `next_cursor`. Pass it as
