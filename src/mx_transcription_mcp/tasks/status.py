@@ -52,6 +52,14 @@ FAILURE_ACTIONS: dict[str, str] = {
         "The media is longer than the backend allows (describe_backend: "
         "upload.max_duration_seconds). Split it, then submit the parts."
     ),
+    "media_unavailable": (
+        "The link couldn't be fetched or didn't finish downloading. Check it opens, or download "
+        "the file and {resubmit}."
+    ),
+    "media_too_large": (
+        "The media behind the link is bigger than the backend allows (describe_backend: "
+        "url_ingestion.max_bytes). Find a smaller link, or {resubmit}."
+    ),
     "engine_rejected": (
         "The engine refused the request. Read the message, change the language or options, "
         "and submit again."
@@ -162,6 +170,8 @@ def job_view(job: TranscriptionJob, *, compact: bool = False) -> dict[str, Any]:
         },
         "created_at": times.format_at(job.created_at),
     }
+    if job.source.url is not None:
+        view["source"]["url"] = job.source.url
     if job.error is not None:
         view["error"] = {"code": job.error.code, "message": scrub(job.error.message)}
     if compact:

@@ -12,15 +12,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000028 is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000028 as it is.",
-   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000028 as it is.",
+   "message": "transcription:0000000000000000000000000000002c is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000002c as it is.",
+   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000002c as it is.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000028",
+   "ref": "transcription:0000000000000000000000000000002c",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "1049f1f2553a8d5d6239b8cfd19c0f58ed03aea5498ba5dabb606708e65c5fa2",
+    "sha256": "06ea3dc5c45ac9d0d255261825b072b9e17844c66145031117fdbbe931b28cfb",
     "size_bytes": 282
    },
    "stage": "done",
@@ -29,7 +29,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000028 is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000028 as it is.",
+  "text": "transcription:0000000000000000000000000000002c is cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000002c as it is.",
   "tool": "cancel_transcription"
  },
  "cancel_transcription.too_late": {
@@ -45,10 +45,10 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:0000000000000000000000000000002a finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002a'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002a', format='srt'|'vtt'|'txt'|'json').",
-   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000002a'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002a', format='srt'|'vtt'|'txt'|'json').",
+   "message": "transcription:0000000000000000000000000000002e finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002e'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002e', format='srt'|'vtt'|'txt'|'json').",
+   "next_action": "Read it with get_transcript(ref='transcription:0000000000000000000000000000002e'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002e', format='srt'|'vtt'|'txt'|'json').",
    "progress": 1.0,
-   "ref": "transcription:0000000000000000000000000000002a",
+   "ref": "transcription:0000000000000000000000000000002e",
    "result": {
     "character_count": 530,
     "duration_seconds": 60.0,
@@ -75,7 +75,7 @@
     "duration_seconds": 60.0,
     "filename": "talk.mp3",
     "has_video": false,
-    "sha256": "e9d8e99db48aace21a46256b5eac2cfd2c2547744d6904e97648fef599605cee",
+    "sha256": "7a1dbe5be9220ed2390d72fe844e7c51c097fd2d68a205ca4fd20bd4cf0bc6ae",
     "size_bytes": 282
    },
    "stage": "done",
@@ -84,7 +84,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:0000000000000000000000000000002a finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002a'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002a', format='srt'|'vtt'|'txt'|'json').",
+  "text": "transcription:0000000000000000000000000000002e finished before the cancellation reached it.\nNext action: Read it with get_transcript(ref='transcription:0000000000000000000000000000002e'), or save a file with get_artifact(ref='transcription:0000000000000000000000000000002e', format='srt'|'vtt'|'txt'|'json').",
   "tool": "cancel_transcription"
  },
  "check_upload.done": {
@@ -265,12 +265,12 @@
  },
  "check_upload.spooled.done": {
   "structured": {
-   "message": "Upload <upload-9>: done.\ns.mp3: done transcription:0000000000000000000000000000002d\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
-   "next_action": "Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
+   "message": "Upload <upload-9>: done.\ns.mp3: done transcription:00000000000000000000000000000031\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
+   "next_action": "Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
    "results": {
     "s.mp3": {
      "job_status": "queued",
-     "ref": "transcription:0000000000000000000000000000002d",
+     "ref": "transcription:00000000000000000000000000000031",
      "replayed": false,
      "reused": false,
      "size_bytes": 785,
@@ -282,17 +282,17 @@
    "upload_id": "<upload-9>",
    "waiting_for": []
   },
-  "text": "Upload <upload-9>: done.\ns.mp3: done transcription:0000000000000000000000000000002d\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
+  "text": "Upload <upload-9>: done.\ns.mp3: done transcription:00000000000000000000000000000031\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
   "tool": "check_upload"
  },
  "check_upload.spooled.replayed": {
   "structured": {
-   "message": "Upload <upload-11>: done.\nr.mp3: done transcription:0000000000000000000000000000002e\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
-   "next_action": "Follow each with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
+   "message": "Upload <upload-11>: done.\nr.mp3: done transcription:00000000000000000000000000000032\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
+   "next_action": "Follow each with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
    "results": {
     "r.mp3": {
      "job_status": "queued",
-     "ref": "transcription:0000000000000000000000000000002e",
+     "ref": "transcription:00000000000000000000000000000032",
      "replayed": true,
      "reused": false,
      "size_bytes": 528,
@@ -304,19 +304,19 @@
    "upload_id": "<upload-11>",
    "waiting_for": []
   },
-  "text": "Upload <upload-11>: done.\nr.mp3: done transcription:0000000000000000000000000000002e\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002e', wait_s=60).",
+  "text": "Upload <upload-11>: done.\nr.mp3: done transcription:00000000000000000000000000000032\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000032', wait_s=60).",
   "tool": "check_upload"
  },
  "check_upload.spooled.resubmitted": {
   "structured": {
-   "message": "Upload <upload-12>: done.\ns.mp3: done transcription:0000000000000000000000000000002f\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
-   "next_action": "Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+   "message": "Upload <upload-12>: done.\ns.mp3: done transcription:00000000000000000000000000000033\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
+   "next_action": "Follow each with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
    "results": {
     "s.mp3": {
      "job_status": "queued",
-     "ref": "transcription:0000000000000000000000000000002f",
+     "ref": "transcription:00000000000000000000000000000033",
      "replayed": false,
-     "resubmitted_after": "transcription:0000000000000000000000000000002d",
+     "resubmitted_after": "transcription:00000000000000000000000000000031",
      "reused": false,
      "size_bytes": 785,
      "status": "done",
@@ -327,17 +327,17 @@
    "upload_id": "<upload-12>",
    "waiting_for": []
   },
-  "text": "Upload <upload-12>: done.\ns.mp3: done transcription:0000000000000000000000000000002f\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002f', wait_s=60).",
+  "text": "Upload <upload-12>: done.\ns.mp3: done transcription:00000000000000000000000000000033\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000033', wait_s=60).",
   "tool": "check_upload"
  },
  "check_upload.spooled.reused": {
   "structured": {
-   "message": "Upload <upload-10>: done.\ncopy.mp3: done transcription:0000000000000000000000000000002d\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
-   "next_action": "Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
+   "message": "Upload <upload-10>: done.\ncopy.mp3: done transcription:00000000000000000000000000000031\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
+   "next_action": "Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
    "results": {
     "copy.mp3": {
      "job_status": "queued",
-     "ref": "transcription:0000000000000000000000000000002d",
+     "ref": "transcription:00000000000000000000000000000031",
      "replayed": false,
      "reused": true,
      "size_bytes": 785,
@@ -349,7 +349,7 @@
    "upload_id": "<upload-10>",
    "waiting_for": []
   },
-  "text": "Upload <upload-10>: done.\ncopy.mp3: done transcription:0000000000000000000000000000002d\nNext action: Follow each with get_work_status(ref='transcription:0000000000000000000000000000002d', wait_s=60).",
+  "text": "Upload <upload-10>: done.\ncopy.mp3: done transcription:00000000000000000000000000000031\nNext action: Follow each with get_work_status(ref='transcription:00000000000000000000000000000031', wait_s=60).",
   "tool": "check_upload"
  },
  "check_upload.waiting": {
@@ -426,11 +426,11 @@
  },
  "delete_transcription": {
   "structured": {
-   "deleted": "transcription:0000000000000000000000000000002c",
-   "message": "Deleted transcription:0000000000000000000000000000002c.\nNext action: Nothing more to do.",
+   "deleted": "transcription:00000000000000000000000000000030",
+   "message": "Deleted transcription:00000000000000000000000000000030.\nNext action: Nothing more to do.",
    "next_action": "Nothing more to do."
   },
-  "text": "Deleted transcription:0000000000000000000000000000002c.\nNext action: Nothing more to do.",
+  "text": "Deleted transcription:00000000000000000000000000000030.\nNext action: Nothing more to do.",
   "tool": "delete_transcription"
  },
  "describe_backend": {
@@ -574,6 +574,11 @@
     "max_bytes": 52428800,
     "max_duration_seconds": 21600.0
    },
+   "url_ingestion": {
+    "enabled": true,
+    "max_bytes": 52428800,
+    "max_duration_seconds": 21600.0
+   },
    "version": "0.1.0"
   },
   "text": "mx-transcription 0.1.0 (API v1, transcript schema 1.0), ready.\nDefault engine faster-whisper; running: english-only, faster-whisper.\nUploads up to 52428800 bytes and 21600 s of media.\nNext action: Call transcribe_media with a file and, if needed, a language the engine supports.",
@@ -713,6 +718,11 @@
      ".aiff",
      ".aif"
     ],
+    "max_bytes": 52428800,
+    "max_duration_seconds": 21600.0
+   },
+   "url_ingestion": {
+    "enabled": true,
     "max_bytes": 52428800,
     "max_duration_seconds": 21600.0
    },
@@ -1310,10 +1320,10 @@
    "chars": 199,
    "end_seconds": 4.5,
    "max_chars": 200,
-   "message": "transcription:00000000000000000000000000000026: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:00000000000000000000000000000026', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjYiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+   "message": "transcription:0000000000000000000000000000002a: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000002a', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMmEiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
    "mode": "text",
-   "next_action": "For the next piece call get_transcript(ref='transcription:00000000000000000000000000000026', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjYiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
-   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjYiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ",
+   "next_action": "For the next piece call get_transcript(ref='transcription:0000000000000000000000000000002a', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMmEiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+   "next_cursor": "eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMmEiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ",
    "start_seconds": 0.0,
    "summary": {
     "character_count": 1205,
@@ -1330,7 +1340,7 @@
     "language_source": "detected",
     "model": "base",
     "model_version": "rev-1",
-    "ref": "transcription:00000000000000000000000000000026",
+    "ref": "transcription:0000000000000000000000000000002a",
     "segment_count": 2,
     "source": {
      "duration_seconds": 10.0,
@@ -1346,7 +1356,7 @@
    "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
    "total_segments": 2
   },
-  "text": "transcription:00000000000000000000000000000026: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:00000000000000000000000000000026', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMjYiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
+  "text": "transcription:0000000000000000000000000000002a: language en, 10.0 s, 2 segments, 242 words.\n199 characters of text (0.0-4.5 s) are in `text`.\nNext action: For the next piece call get_transcript(ref='transcription:0000000000000000000000000000002a', cursor='eyJqIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMmEiLCJtIjoidGV4dCIsIm8iOjAsImsiOjE5OSwiYyI6MjAwfQ').",
   "tool": "get_transcript"
  },
  "get_transcript.text.empty_range": {
@@ -1549,15 +1559,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000022: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
-   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
+   "message": "transcription:00000000000000000000000000000026: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000026 as it is.",
+   "next_action": "The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000026 as it is.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000022",
+   "ref": "transcription:00000000000000000000000000000026",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "eff6ce63bb1145d74c88a1925dac7dbf22891bc2017a32b73d1ec76ec6263c28",
+    "sha256": "cddb9313fa8640f1e02b473eb1d5fa450124deb4e2ba51b943acf3fa44eac368",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1566,7 +1576,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000022: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
+  "text": "transcription:00000000000000000000000000000026: cancelled.\nNext action: The transcription was cancelled. To transcribe it anyway, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000026 as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.complete": {
@@ -1717,13 +1727,13 @@
  "get_work_status.deleted": {
   "structured": {
    "checked_at": "<time>",
-   "message": "transcription:00000000000000000000000000000024: deleted.\nNext action: The transcription was deleted.",
+   "message": "transcription:00000000000000000000000000000028: deleted.\nNext action: The transcription was deleted.",
    "next_action": "The transcription was deleted.",
-   "ref": "transcription:00000000000000000000000000000024",
+   "ref": "transcription:00000000000000000000000000000028",
    "status": "deleted",
    "waited_out": false
   },
-  "text": "transcription:00000000000000000000000000000024: deleted.\nNext action: The transcription was deleted.",
+  "text": "transcription:00000000000000000000000000000028: deleted.\nNext action: The transcription was deleted.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.engine_invalid_response": {
@@ -1744,15 +1754,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:0000000000000000000000000000001a: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
-   "next_action": "The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
+   "message": "transcription:0000000000000000000000000000001e: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
+   "next_action": "The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
    "progress": 0.0,
-   "ref": "transcription:0000000000000000000000000000001a",
+   "ref": "transcription:0000000000000000000000000000001e",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "3ae0c49a587cae1a325f1416de2bf92d1672a0a457ae3c2498df6b3ea2b1523b",
+    "sha256": "18b40b32993fa9cc3626366466c89cf41c59807b571bb0d618a9bceaccc291aa",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1761,7 +1771,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:0000000000000000000000000000001a: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
+  "text": "transcription:0000000000000000000000000000001e: failed. Error engine_invalid_response: engine_invalid_response happened.\nNext action: The engine gave an answer the backend couldn't use; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.engine_rejected": {
@@ -1782,15 +1792,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000014: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
+   "message": "transcription:00000000000000000000000000000018: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
    "next_action": "The engine refused the request. Read the message, change the language or options, and submit again.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000014",
+   "ref": "transcription:00000000000000000000000000000018",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "92f144c69fb5147109cd76052fbdca56df581dfb7c595911f23b3ffc0bb7fcc5",
+    "sha256": "473e9cf67ab33e483ca5e804cd363b4a048e28d68d0e5e856448b394ef0c221c",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1799,7 +1809,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000014: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
+  "text": "transcription:00000000000000000000000000000018: failed. Error engine_rejected: engine_rejected happened.\nNext action: The engine refused the request. Read the message, change the language or options, and submit again.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.engine_timeout": {
@@ -1820,15 +1830,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000018: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000018 as it is.",
-   "next_action": "The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000018 as it is.",
+   "message": "transcription:0000000000000000000000000000001c: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
+   "next_action": "The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000018",
+   "ref": "transcription:0000000000000000000000000000001c",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "473e9cf67ab33e483ca5e804cd363b4a048e28d68d0e5e856448b394ef0c221c",
+    "sha256": "3b1153191e6169623ad04a565ea3559b9b6522d6c28f4c548aa525b97c228f96",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1837,7 +1847,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000018: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000018 as it is.",
+  "text": "transcription:0000000000000000000000000000001c: failed. Error engine_timeout: engine_timeout happened.\nNext action: The engine took too long. Try a shorter file, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.engine_unavailable": {
@@ -1858,15 +1868,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000016: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
-   "next_action": "The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
+   "message": "transcription:0000000000000000000000000000001a: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
+   "next_action": "The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000016",
+   "ref": "transcription:0000000000000000000000000000001a",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "8a665a632393a1707fef1799ec52b1362ac648ffe5e4f739e8821dd080d811a5",
+    "sha256": "3ae0c49a587cae1a325f1416de2bf92d1672a0a457ae3c2498df6b3ea2b1523b",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1875,7 +1885,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000016: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
+  "text": "transcription:0000000000000000000000000000001a: failed. Error engine_unavailable: engine_unavailable happened.\nNext action: The engine stayed unreachable through the backend's retries. When describe_backend shows it running, call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001a as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.internal_error": {
@@ -1896,15 +1906,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:00000000000000000000000000000020: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
-   "next_action": "The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
+   "message": "transcription:00000000000000000000000000000024: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000024 as it is.",
+   "next_action": "The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000024 as it is.",
    "progress": 0.0,
-   "ref": "transcription:00000000000000000000000000000020",
+   "ref": "transcription:00000000000000000000000000000024",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "74152fd8341b36cc4e663d69e146b4c18fef95a5aa564d504dcf10a9aa8ba098",
+    "sha256": "37b69165fe0d3ffe7dcf35637be5a288749fc0e02673dfa8dc001d9fe9d6f703",
     "size_bytes": 282
    },
    "stage": "done",
@@ -1913,7 +1923,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:00000000000000000000000000000020: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
+  "text": "transcription:00000000000000000000000000000024: failed. Error internal_error: internal_error happened.\nNext action: The backend failed internally; the operator should check its logs. You can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000024 as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.media_invalid": {
@@ -1954,6 +1964,44 @@
   "text": "transcription:00000000000000000000000000000010: failed. Error media_invalid: media_invalid happened.\nNext action: The file isn't readable audio or video. Check that it plays, or convert it, then submit the fixed file; resubmitting the same bytes fails the same way.",
   "tool": "get_work_status"
  },
+ "get_work_status.failed.media_too_large": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "media_too_large",
+    "message": "media_too_large happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000016: failed. Error media_too_large: media_too_large happened.\nNext action: The media behind the link is bigger than the backend allows (describe_backend: url_ingestion.max_bytes). Find a smaller link, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
+   "next_action": "The media behind the link is bigger than the backend allows (describe_backend: url_ingestion.max_bytes). Find a smaller link, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000016",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "8a665a632393a1707fef1799ec52b1362ac648ffe5e4f739e8821dd080d811a5",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000016: failed. Error media_too_large: media_too_large happened.\nNext action: The media behind the link is bigger than the backend allows (describe_backend: url_ingestion.max_bytes). Find a smaller link, or call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000016 as it is.",
+  "tool": "get_work_status"
+ },
  "get_work_status.failed.media_too_long": {
   "structured": {
    "cancel_requested": false,
@@ -1992,6 +2040,44 @@
   "text": "transcription:00000000000000000000000000000012: failed. Error media_too_long: media_too_long happened.\nNext action: The media is longer than the backend allows (describe_backend: upload.max_duration_seconds). Split it, then submit the parts.",
   "tool": "get_work_status"
  },
+ "get_work_status.failed.media_unavailable": {
+  "structured": {
+   "cancel_requested": false,
+   "checked_at": "<time>",
+   "completed_at": "<time>",
+   "created_at": "<time>",
+   "engine": "faster-whisper",
+   "error": {
+    "code": "media_unavailable",
+    "message": "media_unavailable happened"
+   },
+   "formats": [
+    "json",
+    "txt",
+    "srt",
+    "vtt"
+   ],
+   "language": "auto",
+   "message": "transcription:00000000000000000000000000000014: failed. Error media_unavailable: media_unavailable happened.\nNext action: The link couldn't be fetched or didn't finish downloading. Check it opens, or download the file and call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000014 as it is.",
+   "next_action": "The link couldn't be fetched or didn't finish downloading. Check it opens, or download the file and call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000014 as it is.",
+   "progress": 0.0,
+   "ref": "transcription:00000000000000000000000000000014",
+   "source": {
+    "duration_seconds": null,
+    "filename": "talk.mp3",
+    "has_video": null,
+    "sha256": "92f144c69fb5147109cd76052fbdca56df581dfb7c595911f23b3ffc0bb7fcc5",
+    "size_bytes": 282
+   },
+   "stage": "done",
+   "status": "failed",
+   "updated_at": "<time>",
+   "waited_out": false,
+   "word_timestamps": false
+  },
+  "text": "transcription:00000000000000000000000000000014: failed. Error media_unavailable: media_unavailable happened.\nNext action: The link couldn't be fetched or didn't finish downloading. Check it opens, or download the file and call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000014 as it is.",
+  "tool": "get_work_status"
+ },
  "get_work_status.failed.transcript_invalid": {
   "structured": {
    "cancel_requested": false,
@@ -2010,15 +2096,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:0000000000000000000000000000001c: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
-   "next_action": "The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
+   "message": "transcription:00000000000000000000000000000020: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
+   "next_action": "The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
    "progress": 0.0,
-   "ref": "transcription:0000000000000000000000000000001c",
+   "ref": "transcription:00000000000000000000000000000020",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "3b1153191e6169623ad04a565ea3559b9b6522d6c28f4c548aa525b97c228f96",
+    "sha256": "74152fd8341b36cc4e663d69e146b4c18fef95a5aa564d504dcf10a9aa8ba098",
     "size_bytes": 282
    },
    "stage": "done",
@@ -2027,7 +2113,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:0000000000000000000000000000001c: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001c as it is.",
+  "text": "transcription:00000000000000000000000000000020: failed. Error transcript_invalid: transcript_invalid happened.\nNext action: The engine's timestamps didn't form a valid transcript; the operator should check the engine. Meanwhile you can call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000020 as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.failed.workflow_lost": {
@@ -2048,15 +2134,15 @@
     "vtt"
    ],
    "language": "auto",
-   "message": "transcription:0000000000000000000000000000001e: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
-   "next_action": "The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
+   "message": "transcription:00000000000000000000000000000022: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
+   "next_action": "The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
    "progress": 0.0,
-   "ref": "transcription:0000000000000000000000000000001e",
+   "ref": "transcription:00000000000000000000000000000022",
    "source": {
     "duration_seconds": null,
     "filename": "talk.mp3",
     "has_video": null,
-    "sha256": "18b40b32993fa9cc3626366466c89cf41c59807b571bb0d618a9bceaccc291aa",
+    "sha256": "eff6ce63bb1145d74c88a1925dac7dbf22891bc2017a32b73d1ec76ec6263c28",
     "size_bytes": 282
    },
    "stage": "done",
@@ -2065,7 +2151,7 @@
    "waited_out": false,
    "word_timestamps": false
   },
-  "text": "transcription:0000000000000000000000000000001e: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:0000000000000000000000000000001e as it is.",
+  "text": "transcription:00000000000000000000000000000022: failed. Error workflow_lost: workflow_lost happened.\nNext action: The backend lost the job's workflow (a restart?). Call transcribe_media again with the same file and settings and resubmit=true; it submits a new job and leaves transcription:00000000000000000000000000000022 as it is.",
   "tool": "get_work_status"
  },
  "get_work_status.not_found": {
@@ -2195,7 +2281,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000020",
+     "ref": "transcription:00000000000000000000000000000024",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2213,7 +2299,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:0000000000000000000000000000001e",
+     "ref": "transcription:00000000000000000000000000000022",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2231,7 +2317,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:0000000000000000000000000000001c",
+     "ref": "transcription:00000000000000000000000000000020",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2242,13 +2328,13 @@
     }
    ],
    "limit": 3,
-   "message": "3 of 9 transcription(s).\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
+   "message": "3 of 11 transcription(s).\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\ntranscription:00000000000000000000000000000022: failed (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
    "next_action": "Call list_transcriptions(offset=3) for more.",
    "next_offset": 3,
    "offset": 0,
-   "total": 9
+   "total": 11
   },
-  "text": "3 of 9 transcription(s).\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
+  "text": "3 of 11 transcription(s).\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\ntranscription:00000000000000000000000000000022: failed (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=3) for more.",
   "tool": "list_transcriptions"
  },
  "list_transcriptions.first_page": {
@@ -2259,7 +2345,7 @@
      "engine": "faster-whisper",
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000022",
+     "ref": "transcription:00000000000000000000000000000026",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2277,7 +2363,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000020",
+     "ref": "transcription:00000000000000000000000000000024",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2288,13 +2374,13 @@
     }
    ],
    "limit": 2,
-   "message": "2 of 19 transcription(s).\ntranscription:00000000000000000000000000000022: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
+   "message": "2 of 21 transcription(s).\ntranscription:00000000000000000000000000000026: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
    "next_action": "Call list_transcriptions(offset=2) for more.",
    "next_offset": 2,
    "offset": 0,
-   "total": 19
+   "total": 21
   },
-  "text": "2 of 19 transcription(s).\ntranscription:00000000000000000000000000000022: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
+  "text": "2 of 21 transcription(s).\ntranscription:00000000000000000000000000000026: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\nNext action: Call list_transcriptions(offset=2) for more.",
   "tool": "list_transcriptions"
  },
  "list_transcriptions.last_page": {
@@ -2305,7 +2391,7 @@
      "engine": "faster-whisper",
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000022",
+     "ref": "transcription:00000000000000000000000000000026",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2323,7 +2409,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000020",
+     "ref": "transcription:00000000000000000000000000000024",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2341,7 +2427,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:0000000000000000000000000000001e",
+     "ref": "transcription:00000000000000000000000000000022",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2359,7 +2445,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:0000000000000000000000000000001c",
+     "ref": "transcription:00000000000000000000000000000020",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2377,7 +2463,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:0000000000000000000000000000001a",
+     "ref": "transcription:0000000000000000000000000000001e",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2395,7 +2481,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000018",
+     "ref": "transcription:0000000000000000000000000000001c",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2413,7 +2499,7 @@
      },
      "language": "auto",
      "progress": 0.0,
-     "ref": "transcription:00000000000000000000000000000016",
+     "ref": "transcription:0000000000000000000000000000001a",
      "source": {
       "duration_seconds": null,
       "filename": "talk.mp3",
@@ -2428,6 +2514,42 @@
      "error": {
       "code": "engine_rejected",
       "message": "engine_rejected happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000018",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "media_too_large",
+      "message": "media_too_large happened"
+     },
+     "language": "auto",
+     "progress": 0.0,
+     "ref": "transcription:00000000000000000000000000000016",
+     "source": {
+      "duration_seconds": null,
+      "filename": "talk.mp3",
+      "size_bytes": 282
+     },
+     "stage": "done",
+     "status": "failed"
+    },
+    {
+     "created_at": "<time>",
+     "engine": "faster-whisper",
+     "error": {
+      "code": "media_unavailable",
+      "message": "media_unavailable happened"
      },
      "language": "auto",
      "progress": 0.0,
@@ -2607,13 +2729,13 @@
     }
    ],
    "limit": 50,
-   "message": "19 of 19 transcription(s).\ntranscription:00000000000000000000000000000022: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\ntranscription:0000000000000000000000000000001a: failed (talk.mp3)\ntranscription:00000000000000000000000000000018: failed (talk.mp3)\ntranscription:00000000000000000000000000000016: failed (talk.mp3)\ntranscription:00000000000000000000000000000014: failed (talk.mp3)\ntranscription:00000000000000000000000000000012: failed (talk.mp3)\ntranscription:00000000000000000000000000000010: failed (talk.mp3)\ntranscription:0000000000000000000000000000000e: complete (talk.mp3)\ntranscription:0000000000000000000000000000000c: complete (talk.mp3)\ntranscription:0000000000000000000000000000000a: complete (talk.mp3)\ntranscription:00000000000000000000000000000008: running (talk.mp3)\ntranscription:00000000000000000000000000000006: queued (talk.mp3)\ntranscription:00000000000000000000000000000004: queued (p.mp3)\ntranscription:00000000000000000000000000000003: queued (lost.mp3)\ntranscription:00000000000000000000000000000002: queued (a.mp3)\ntranscription:00000000000000000000000000000001: complete (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
+   "message": "21 of 21 transcription(s).\ntranscription:00000000000000000000000000000026: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\ntranscription:00000000000000000000000000000022: failed (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\ntranscription:0000000000000000000000000000001a: failed (talk.mp3)\ntranscription:00000000000000000000000000000018: failed (talk.mp3)\ntranscription:00000000000000000000000000000016: failed (talk.mp3)\ntranscription:00000000000000000000000000000014: failed (talk.mp3)\ntranscription:00000000000000000000000000000012: failed (talk.mp3)\ntranscription:00000000000000000000000000000010: failed (talk.mp3)\ntranscription:0000000000000000000000000000000e: complete (talk.mp3)\ntranscription:0000000000000000000000000000000c: complete (talk.mp3)\ntranscription:0000000000000000000000000000000a: complete (talk.mp3)\ntranscription:00000000000000000000000000000008: running (talk.mp3)\ntranscription:00000000000000000000000000000006: queued (talk.mp3)\ntranscription:00000000000000000000000000000004: queued (p.mp3)\ntranscription:00000000000000000000000000000003: queued (lost.mp3)\ntranscription:00000000000000000000000000000002: queued (a.mp3)\ntranscription:00000000000000000000000000000001: complete (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
    "next_action": "Follow one with get_work_status(ref) or read it with get_transcript(ref).",
    "next_offset": null,
    "offset": 0,
-   "total": 19
+   "total": 21
   },
-  "text": "19 of 19 transcription(s).\ntranscription:00000000000000000000000000000022: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\ntranscription:0000000000000000000000000000001a: failed (talk.mp3)\ntranscription:00000000000000000000000000000018: failed (talk.mp3)\ntranscription:00000000000000000000000000000016: failed (talk.mp3)\ntranscription:00000000000000000000000000000014: failed (talk.mp3)\ntranscription:00000000000000000000000000000012: failed (talk.mp3)\ntranscription:00000000000000000000000000000010: failed (talk.mp3)\ntranscription:0000000000000000000000000000000e: complete (talk.mp3)\ntranscription:0000000000000000000000000000000c: complete (talk.mp3)\ntranscription:0000000000000000000000000000000a: complete (talk.mp3)\ntranscription:00000000000000000000000000000008: running (talk.mp3)\ntranscription:00000000000000000000000000000006: queued (talk.mp3)\ntranscription:00000000000000000000000000000004: queued (p.mp3)\ntranscription:00000000000000000000000000000003: queued (lost.mp3)\ntranscription:00000000000000000000000000000002: queued (a.mp3)\ntranscription:00000000000000000000000000000001: complete (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
+  "text": "21 of 21 transcription(s).\ntranscription:00000000000000000000000000000026: cancelled (talk.mp3)\ntranscription:00000000000000000000000000000024: failed (talk.mp3)\ntranscription:00000000000000000000000000000022: failed (talk.mp3)\ntranscription:00000000000000000000000000000020: failed (talk.mp3)\ntranscription:0000000000000000000000000000001e: failed (talk.mp3)\ntranscription:0000000000000000000000000000001c: failed (talk.mp3)\ntranscription:0000000000000000000000000000001a: failed (talk.mp3)\ntranscription:00000000000000000000000000000018: failed (talk.mp3)\ntranscription:00000000000000000000000000000016: failed (talk.mp3)\ntranscription:00000000000000000000000000000014: failed (talk.mp3)\ntranscription:00000000000000000000000000000012: failed (talk.mp3)\ntranscription:00000000000000000000000000000010: failed (talk.mp3)\ntranscription:0000000000000000000000000000000e: complete (talk.mp3)\ntranscription:0000000000000000000000000000000c: complete (talk.mp3)\ntranscription:0000000000000000000000000000000a: complete (talk.mp3)\ntranscription:00000000000000000000000000000008: running (talk.mp3)\ntranscription:00000000000000000000000000000006: queued (talk.mp3)\ntranscription:00000000000000000000000000000004: queued (p.mp3)\ntranscription:00000000000000000000000000000003: queued (lost.mp3)\ntranscription:00000000000000000000000000000002: queued (a.mp3)\ntranscription:00000000000000000000000000000001: complete (talk.mp3)\nNext action: Follow one with get_work_status(ref) or read it with get_transcript(ref).",
   "tool": "list_transcriptions"
  },
  "transcribe_media.link": {

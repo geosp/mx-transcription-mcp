@@ -248,6 +248,7 @@ async def describe_backend(api: BackendClient) -> dict[str, Any]:
         ready: dict[str, Any] = {"status": readiness.status, "checks": readiness.checks}
     except BackendError:
         ready = {"status": "unknown", "checks": {}}
+    ingestion = capabilities.url_ingestion
     return {
         "version": version.version,
         "api_version": version.api_version,
@@ -261,5 +262,14 @@ async def describe_backend(api: BackendClient) -> dict[str, Any]:
             "max_duration_seconds": capabilities.upload.max_duration_seconds,
             "extensions": capabilities.upload.extensions,
         },
+        "url_ingestion": (
+            None
+            if ingestion is None
+            else {
+                "enabled": ingestion.enabled,
+                "max_bytes": ingestion.max_bytes,
+                "max_duration_seconds": ingestion.max_duration_seconds,
+            }
+        ),
         "engines": [engine_view(e) for e in engines.engines],
     }

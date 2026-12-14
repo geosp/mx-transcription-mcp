@@ -48,10 +48,11 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
             "engines",
             "server",
         },
-        set(),
+        {"url_ingestion"},
     ),  # fmt: skip
     r.Readiness: ({"status", "checks"}, set()),
     r.UploadLimitsView: ({"max_bytes", "max_duration_seconds", "extensions"}, set()),
+    r.UrlIngestionView: ({"enabled", "max_bytes", "max_duration_seconds"}, set()),
     r.EngineView: (
         {
             "name",
@@ -129,10 +130,10 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
     ),
     r.CompactJob: (JOB_ALWAYS, {"error", "detected_language"}),
     r.FullJob: (FULL_JOB_ALWAYS, FULL_JOB_WHEN),
-    r.JobSource: ({"filename", "size_bytes", "duration_seconds"}, set()),
+    r.JobSource: ({"filename", "size_bytes", "duration_seconds"}, {"url"}),
     r.FullJobSource: (
         {"filename", "size_bytes", "duration_seconds", "sha256", "has_video"},
-        set(),
+        {"url"},
     ),
     r.JobErrorView: ({"code", "message"}, set()),
     r.ProgressDetail: (set(), {"processed_seconds", "total_seconds"}),
@@ -142,7 +143,7 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
         {"time_range", "next_cursor"} | SEGMENTS | TEXT,
     ),
     r.TranscriptSummary: ({"ref", "source"}, {"engine", "warning_count"} | RESULT_WHEN),
-    r.TranscriptSource: ({"filename", "duration_seconds", "has_video"}, set()),
+    r.TranscriptSource: ({"filename", "duration_seconds", "has_video"}, {"url"}),
     r.TimeRange: ({"start_seconds", "end_seconds"}, set()),
     r.SegmentOut: ({"index", "start_seconds", "end_seconds", "text"}, {"speaker", "words"}),
     r.WordOut: ({"text", "start_seconds", "end_seconds"}, {"probability"}),
@@ -314,7 +315,14 @@ def test_advertised_schemas_are_self_contained_and_open(model: type[BaseModel]) 
         for name, f in model.model_fields.items()
         if not f.is_required() and {"type": "null"} in schema["properties"][name].get("anyOf", [])
     ]
-    assert set(absent_and_null) <= {"char_start", "char_end", "start_seconds", "end_seconds"}
+    # An open time bound is null; url_ingestion is null on a backend that can't take links at all.
+    assert set(absent_and_null) <= {
+        "char_start",
+        "char_end",
+        "start_seconds",
+        "end_seconds",
+        "url_ingestion",
+    }
 
 
 def segment(i: int) -> dict[str, Any]:
