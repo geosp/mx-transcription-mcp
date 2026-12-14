@@ -1,7 +1,7 @@
 # Decision log
 
 Significant decisions, newest last. Each says what was decided, why, and what it costs. D1 to D12
-are the baseline's; D13 to D15 come from the
+are the baseline's; D13 to D18 come from the
 [typed tool contracts plan](plans/2026-12-12-typed-tool-contracts/plan.md).
 
 ## D1. Stateless layer over backend state
@@ -162,3 +162,45 @@ already started with; the backend's own codes, about 25 and growing, are finer, 
 `details`. A raised error can't carry structured content, so `tool_errors` records the failure
 and `tool_result()` returns it, the same way in every tool. **Cost.** A failed transcription is
 still a successful reply with the job's own `error`, so clients must check `isError` first.
+
+## D16. Reply schemas per transport, with branch clauses, left open
+
+**Decision.** A tool whose reply depends on the transport (`transcribe_media`, `get_artifact`)
+advertises the shape its transport returns, chosen when the server starts. A reply that depends
+on the call (`get_transcript` by `mode`, `get_work_status` by `status`, `check_upload` by each
+file's status) is one flat model listing every field, with JSON Schema `if`/`then` clauses that
+require the branch's keys and forbid the other branches'. Advertised schemas don't set
+`additionalProperties: false`; the reply model refuses undeclared keys instead.
+
+**Why.** The kit's server-side validator then rejects a wrong-branch reply, and a client reading
+only `properties` still sees every field. A root `oneOf` isn't possible (FastMCP needs
+`type: object` at the root), and one all-optional model can't catch a wrong branch. An open
+schema keeps a new optional field additive, as the kit's versioning rule says it is. **Cost.**
+Each branch's clause has to be kept in step with its model, and tests must cover every branch on
+both transports.
+
+## D17. Reply schemas never stricter than the backend client
+
+**Decision.** A reply schema enumerates only values the backend client already enforces. Open
+backend vocabularies (`stage`, a job's error code, readiness) stay strings, with the known values
+in the description. The backend's result summary stays an open object in the backend client; the
+reply model types each summary field, and the builder drops a value whose type doesn't fit and
+logs the field's name.
+
+**Why.** The kit turns a success that breaks its schema into `output_validation_failed`, which
+reads as this server's bug. A new backend value, such as a new stage or failure code, must not
+break replies that worked the day before. Typing the summary in the backend client would let one
+odd job fail a whole `list_transcriptions` page, a reuse scan or a wait. **Cost.** Clients can't
+rely on an enum for these fields and must handle values they don't know.
+
+## D18. A contracts page generated from the reply models
+
+**Decision.** `docs/tool-contracts.md` has a generated part, a table per reply model and the
+error-code table, between markers, written by `scripts/gen_contract_docs.py`.
+`tests/test_contract_docs.py` regenerates it in memory and fails on any difference. The rest of
+the page (payloads, the error envelope, cursors, versioning, migration) is written by hand.
+`docs/tools.md` stays the guide for agents and links to it.
+
+**Why.** Clients such as mx-knowledge pin the contract, and hand-written tables drift from the
+models. **Cost.** A change to any reply model or field description means regenerating the page
+in the same change.

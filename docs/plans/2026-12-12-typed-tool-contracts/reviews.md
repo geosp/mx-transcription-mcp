@@ -189,3 +189,13 @@ Mechanical check: plan check clean; tasks 3.1 (owner's live run) and 4.2 (tag af
 | I101 | Nit | contract | D8 (as I64): the example error results aren't checked against `CODE_ACTIONS` | accepted: as I64, D8 allows written payloads, and each is checked against its schema and model |
 | I102 | Nit | contract | 1.1: `client_env` repeats `conftest.server_env` and the tool-enabling settings | fixed: `conftest.all_tools_env`, used by `client_env` (now built on `server_env`) and the contract tests |
 | I103 | Nit | contract | 1.1 (new evidence on I62): the link-token regex is in four places, and `tests/reply_scenarios.py` uses `{30,}` where the rest use `{20,}`; the `validator_for` idiom repeats | fixed: `tests/reply_scenarios.py` matches link tokens with `{20,}` like the rest; the copies stay (I62) |
+
+## 2026-12-14 · done · phase 03 · waived
+`gate done` failed on one unticked task: 4.2 (tag `v0.2.0` on the merge commit and publish the release). Waived by the owner, so the plan's done and close land in PR #2 with the work: the tag has to sit on the merge commit, so 4.2 can only run after the merge, and it runs right after it, on the owner's confirmation. Everything else is complete: tasks 1.1, 2.1, 2.2, 3.1 (the owner's signed-off live run, `docs/demos/2026-12-12-typed-contract-client/2026-12-14-live-run.md`) and 4.1; ruff, mypy and 529 tests in each discovery mode pass, and CI is green.
+
+## 2026-12-14 · ADR review
+The project keeps its lasting decisions in `docs/decision-log.md` (it has no ADR folder). Reviewed in force: D1–D15. D1, D2 and D6 were already recorded in phase 03 (task 2.2) as D13–D15.
+
+Created, each confirmed by the owner: D16 (from D4: reply schemas per transport, with branch clauses, left open), D17 (from D5: reply schemas never stricter than the backend client), D18 (from D8: a contracts page generated from the reply models).
+
+Not recorded: D3 (one reply-model module) and D7 (the discovery switch and contract tests) are structure the code and CI already enforce; D9 (release `v0.2.0`) is a one-time step.

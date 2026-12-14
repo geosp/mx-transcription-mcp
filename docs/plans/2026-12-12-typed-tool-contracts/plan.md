@@ -1,13 +1,13 @@
 ---
 title: Typed, discoverable MCP tool contracts
-status: in-progress
+status: closed
 created: 2026-12-12
 updated: 2026-12-14
 risk: standard
 triggers: []
 design_review: { status: waived, rounds: 1, last: 2026-12-12 }
 approved: 2026-12-12
-adr_review: null
+adr_review: 2026-12-14
 ---
 
 # Typed, discoverable MCP tool contracts

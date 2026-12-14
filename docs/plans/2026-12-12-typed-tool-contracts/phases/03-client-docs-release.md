@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: Contract client, docs and release
-status: impl-reviewed
+status: done
 branch: feat/1-typed-tool-contracts
 base: b4809e2fc193acde315ee2fdef407608181736fe
 delivers: [R12, R13, R15]
