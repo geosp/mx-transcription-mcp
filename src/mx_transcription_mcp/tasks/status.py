@@ -36,7 +36,12 @@ def again(ref: str, wait_s: int = 60) -> str:
     return f"get_work_status(ref={ref!r}, wait_s={wait_s})"
 
 
-def resubmit_hint(ref: str) -> str:
+def resubmit_hint(ref: str, url: str | None = None) -> str:
+    if url is not None:
+        return (
+            "call transcribe_url again with the same link and resubmit=true; it submits a new "
+            f"job and leaves {ref} as it is"
+        )
     return (
         "call transcribe_media again with the same file and settings and resubmit=true; it "
         f"submits a new job and leaves {ref} as it is"
@@ -83,15 +88,33 @@ FAILURE_ACTIONS: dict[str, str] = {
     ),
 }
 
+# Codes whose file wording reads oddly for a link job get a link wording instead (R13); the rest of
+# FAILURE_ACTIONS already speak about links or name the engine, so they stand for a link job too.
+LINK_FAILURE_ACTIONS: dict[str, str] = {
+    "media_invalid": (
+        "The link didn't lead to readable audio or video. Check that it opens and points at a "
+        "media file, or {resubmit}."
+    ),
+    "media_too_long": (
+        "The media behind the link is longer than the backend allows (describe_backend: "
+        "url_ingestion.max_duration_seconds). Find a shorter link, or {resubmit}."
+    ),
+}
+
 
 def failure_action(job: TranscriptionJob) -> str:
-    """The next action for a failed or cancelled job."""
+    """The next action for a failed or cancelled job, worded for its source (file or link)."""
     ref = refs.make(job.id)
-    hint = resubmit_hint(ref)
+    url = job.source.url
+    hint = resubmit_hint(ref, url)
     if job.status == "cancelled":
         return f"The transcription was cancelled. To transcribe it anyway, {hint}."
     code = job.error.code if job.error else "internal_error"
-    template = FAILURE_ACTIONS.get(code, FAILURE_ACTIONS["internal_error"])
+    fallback = FAILURE_ACTIONS["internal_error"]
+    if url is not None:
+        template = LINK_FAILURE_ACTIONS.get(code) or FAILURE_ACTIONS.get(code, fallback)
+    else:
+        template = FAILURE_ACTIONS.get(code, fallback)
     return template.format(resubmit=hint, Resubmit=hint[0].upper() + hint[1:])
 
 
