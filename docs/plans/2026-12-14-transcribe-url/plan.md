@@ -1,8 +1,8 @@
 ---
 title: Transcribe a link the backend downloads
-status: in-progress
+status: done
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 risk: standard
 triggers: [public-contract, security]
 design_review: { status: passed, rounds: 2, last: 2026-12-14 }
@@ -310,7 +310,7 @@ job, and its reuse scan stops while one is among the newest 200 jobs. Delete the
 
 | Phase | Title | Status | Tasks |
 | --- | --- | --- | --- |
-| [01](phases/01-url-jobs-and-transcribe-url.md) | URL jobs and transcribe_url | in-progress | 12/13 |
+| [01](phases/01-url-jobs-and-transcribe-url.md) | URL jobs and transcribe_url | done | 13/13 |
 
 ## Decision log
 
