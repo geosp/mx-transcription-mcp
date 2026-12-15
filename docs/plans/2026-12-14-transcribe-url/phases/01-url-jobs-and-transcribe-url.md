@@ -82,7 +82,7 @@ task 0.1 adds are the specification: later tasks never change or delete them
 
 ### 5. Live check and release
 
-- [ ] 5.1 Live run against the local stack with a public media link, over stdio and HTTP in both
+- [x] 5.1 Live run against the local stack with a public media link, over stdio and HTTP in both
   modes, recorded with the owner's sign-off (notes.md#live). Verify: each run ends with 0 failed
   checks; the leak check finds no token, key or local path.
 - [ ] 5.2 After the owner merges, tag `v0.2.1` on the merge commit and publish the release,
