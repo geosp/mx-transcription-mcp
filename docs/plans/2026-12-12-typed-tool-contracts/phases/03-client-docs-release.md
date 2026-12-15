@@ -59,6 +59,6 @@ is generated from the code, the owner's live run is recorded, and `v0.2.0` is re
 - [x] 4.1 Add `CHANGELOG.md` for `0.2.0`: the contract, what changes for clients that validate,
   the upgrade notes, fix-forward and rollback (R15, D9). Verify: it links the contracts page and
   its migration section.
-- [ ] 4.2 After the owner merges, tag `v0.2.0` and publish a GitHub release whose notes link the
+- [x] 4.2 After the owner merges, tag `v0.2.0` and publish a GitHub release whose notes link the
   contracts page and the migration notes, each step on the owner's confirmation (R15, D9).
   Verify: `gh release view v0.2.0` shows the notes on the merge commit.

@@ -6,6 +6,7 @@ Adapted from mx-tts-mcp `tests/conftest.py` (fa2fd6c).
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import socket
@@ -191,6 +192,56 @@ def asgi_api_for(fake: FakeBackend, **kwargs: Any) -> BackendClient:
     return BackendClient(
         ASGI_BASE, fake.api_key, transport=httpx.ASGITransport(app=fake.app), **kwargs
     )
+
+
+def older_backend(fake: FakeBackend) -> Callable[[], httpx.AsyncBaseTransport]:
+    """A transport over `fake.app` that hides `url_ingestion` from capabilities replies.
+
+    It stands in for a backend before mx-transcription `c173370`: the fake's own recorded reply
+    still matches the pin, but the bytes on the wire carry no `url_ingestion`.
+    """
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["path"] == "/api/v1/capabilities"
+            and scope["method"] == "GET"
+        ):
+            captured: dict[str, Any] = {"status": 0, "headers": [], "body": bytearray()}
+
+            async def rewrite(message: Any) -> None:
+                kind = message["type"]
+                if kind == "http.response.start":
+                    captured["status"] = message["status"]
+                    captured["headers"] = list(message.get("headers", []))
+                    return
+                if kind == "http.response.body":
+                    captured["body"].extend(message.get("body", b""))
+                    if message.get("more_body"):
+                        return
+                    data = json.loads(bytes(captured["body"]))
+                    data.pop("url_ingestion", None)
+                    payload = json.dumps(data).encode()
+                    headers = [
+                        (k, v) for k, v in captured["headers"] if k.lower() != b"content-length"
+                    ]
+                    headers.append((b"content-length", str(len(payload)).encode()))
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": captured["status"],
+                            "headers": headers,
+                        }  # fmt: skip
+                    )
+                    await send({"type": "http.response.body", "body": payload})
+                    return
+                await send(message)
+
+            await fake.app(scope, receive, rewrite)
+        else:
+            await fake.app(scope, receive, send)
+
+    return lambda: httpx.ASGITransport(app=app)
 
 
 @pytest.fixture

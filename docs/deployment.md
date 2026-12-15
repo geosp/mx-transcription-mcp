@@ -88,7 +88,7 @@ A JSON list of entries `{"name": ..., "sha256": ..., "scopes": [...]}`, written 
 | Scope | Allows |
 |---|---|
 | `read` | `describe_backend`, `get_work_status`, `list_transcriptions`, `get_transcript`, `get_artifact`, `check_upload` |
-| `write` | `transcribe_media`, `cancel_transcription` |
+| `write` | `transcribe_media`, `transcribe_url`, `cancel_transcription` |
 | `delete` | `delete_transcription` (when enabled) |
 | `admin` | `configure_engines` (when enabled) |
 
@@ -99,8 +99,13 @@ no token is accepted until it is fixed.
 ## Operating notes
 
 - **Shared view.** All clients share the backend key and see each other's transcriptions.
-- **Logs** carry job ids, refs, statuses, sizes and durations, never keys, tokens, file names or
-  transcript text.
+- **Logs** carry job ids, refs, statuses, sizes and durations, never keys, tokens, file names,
+  links or transcript text.
 - **Backend version.** At start-up the server reads `/api/v1/version` and warns if the API is not
   `v1` or the transcript schema not `1.x`. A reply that doesn't match the pinned contract is
   reported to agents as `backend_incompatible`.
+- **Rolling out URL ingestion.** Update mx-transcription first (c173370 or later): `transcribe_url`
+  reads `url_ingestion` from the backend's capabilities and refuses an older backend, or one with
+  links turned off, before sending anything, so a new server beside an old backend is safe. Then
+  update this server's stdio checkouts (`git pull && uv sync`): an older checkout simply never
+  offers `transcribe_url`, and its file tools work unchanged against the new backend.

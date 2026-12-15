@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import ipaddress
 import json
 import threading
 import time
@@ -27,6 +28,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from python_multipart.multipart import MultipartParser, parse_options_header
 from starlette.applications import Starlette
@@ -134,6 +136,7 @@ class FakeBackend:
     unavailable: set[str] = field(default_factory=set)
     max_bytes: int = 50 * 1024 * 1024
     max_duration_seconds: float = 21600.0
+    url_ingestion: bool = True
     segment_count: int = 12
     segment_text: str = "This is sentence number {i} of the recording"
     auto_run_s: float | None = None  # jobs run on their own and complete after this long
@@ -152,6 +155,7 @@ class FakeBackend:
     requests: list[tuple[str, str]] = field(default_factory=list)
     replies: list[Recorded] = field(default_factory=list)
     submissions: list[dict[str, Any]] = field(default_factory=list)  # each received upload
+    url_submissions: list[dict[str, Any]] = field(default_factory=list)  # each received from-url
     fail_next: list[tuple[str, int, Any]] = field(default_factory=list)  # (route, status, body)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -201,6 +205,62 @@ class FakeBackend:
             self.advance(job_id, "cancelled", "done")
         elif status == "running":
             self.advance(job_id, "running", "transcribing", 0.4)
+        return job_id
+
+    def add_url_job(
+        self,
+        url: str,
+        *,
+        status: str = "running",
+        landed: bool = False,
+        filename: str = "talk.mp3",
+        engine: str = "faster-whisper",
+        language: str | None = None,
+        word_timestamps: bool = False,
+        formats: list[str] | None = None,
+        options: dict[str, Any] | None = None,
+        key: str | None = None,
+    ) -> str:
+        """A job made through `from-url`: its file fields are null until the download lands.
+
+        `complete` implies landed (a finished job has a download the fetcher named).
+        """
+        if status == "complete":
+            landed = True
+        job_id = self._insert(
+            filename=filename if landed else None,
+            content_type="audio/mpeg" if landed else None,
+            size=1024 if landed else None,
+            sha256=hashlib.sha256(filename.encode()).hexdigest() if landed else None,
+            url=url.strip()[:2048],
+            engine=engine,
+            language=language,
+            word_timestamps=word_timestamps,
+            formats=formats or list(FORMATS),
+            options=options or {},
+            key=key,
+            fingerprint=None,
+        )
+        if status == "complete":
+            self.complete(job_id)
+        elif status == "failed":
+            self.fail(job_id, "media_unavailable", "the download failed")
+        elif status == "cancelled":
+            self.jobs[job_id]["cancel_requested"] = True
+            self.advance(job_id, "cancelled", "done")
+        elif status == "running":
+            self.advance(job_id, "running", "downloading" if not landed else "transcribing", 0.4)
+        return job_id
+
+    def land(self, job_id: str, filename: str = "talk.mp3") -> str:
+        """Fill a URL job's file fields the way a landed download does; stage `preparing`."""
+        job = self.jobs[job_id]
+        job["filename"] = filename
+        job["content_type"] = "audio/mpeg"
+        job["size"] = 1024
+        job["sha256"] = hashlib.sha256(filename.encode()).hexdigest()
+        if job["status"] == "running":
+            self.advance(job_id, "running", "preparing")
         return job_id
 
     def advance(
@@ -256,6 +316,7 @@ class FakeBackend:
             "word_timestamps": kw["word_timestamps"], "options": kw["options"],
             "formats": kw["formats"], "filename": kw["filename"],
             "content_type": kw["content_type"], "size": kw["size"], "sha256": kw["sha256"],
+            "url": kw.get("url"),
             "duration": None, "has_video": None, "result": None, "error": None,
             "cancel_requested": False, "created_at": stamp, "updated_at": stamp,
             "started_at": None, "completed_at": None, "revision": 0,
@@ -276,6 +337,13 @@ class FakeBackend:
             self.advance(job["id"], "cancelled", "done")
             return
         share = (time.monotonic() - job["born"]) / job["auto"]
+        if job.get("url") is not None and job["filename"] is None:  # the link is still downloading
+            if share < 0.3:
+                target = ("running", "downloading", round(share / 0.3, 2))
+                if (job["status"], job["stage"]) != target[:2]:
+                    self.advance(job["id"], target[0], target[1], target[2])
+                return
+            self.land(job["id"])  # the download landed, so the file stages follow
         if share >= 1:
             failure = self.failing_files.get(job["filename"], self.auto_failure)
             if failure is not None:
@@ -296,7 +364,7 @@ class FakeBackend:
             detail = None
             if target[1] == "transcribing":
                 detail = {"processed_seconds": round(60 * share, 2), "total_seconds": 60.0}
-            self.advance(job["id"], *target, detail=detail)
+            self.advance(job["id"], target[0], target[1], target[2], detail=detail)
 
     def _build_transcript(self, job: dict[str, Any], count: int) -> None:
         segments: list[dict[str, Any]] = []
@@ -321,7 +389,8 @@ class FakeBackend:
             })  # fmt: skip
         duration = count * 5.0
         job["segments"], job["text"], job["duration"] = segments, text, duration
-        job["has_video"] = job["filename"].endswith((".mp4", ".webm", ".mkv", ".mov"))
+        stem = job["filename"] or ""
+        job["has_video"] = stem.endswith((".mp4", ".webm", ".mkv", ".mov"))
         language = job["language"] or "en"
         transcript = {
             "schema_version": "1.0", "transcription_id": job["id"],
@@ -374,7 +443,8 @@ class FakeBackend:
             "formats": job["formats"],
             "source": {"filename": job["filename"], "content_type": job["content_type"],
                        "size_bytes": job["size"], "sha256": job["sha256"],
-                       "duration_seconds": job["duration"], "has_video": job["has_video"]},
+                       "duration_seconds": job["duration"], "has_video": job["has_video"],
+                       "url": job.get("url")},
             "result": job["result"] if complete else None,
             "error": job["error"] if job["status"] == "failed" else None,
             "cancel_requested": job["cancel_requested"],
@@ -476,6 +546,7 @@ class FakeBackend:
                 Route("/api/v1/engines", self.engines, methods=["GET", "PATCH"]),
                 Route("/api/v1/engines/{name}", self.engine, methods=["GET"]),
                 Route(PREFIX, self.transcriptions, methods=["GET", "POST"]),
+                Route(PREFIX + "/from-url", self.from_url, methods=["POST"]),
                 Route(PREFIX + "/{job_id}", self.job, methods=["GET", "DELETE"]),
                 Route(PREFIX + "/{job_id}/cancel", self.cancel, methods=["POST"]),
                 Route(PREFIX + "/{job_id}/events", self.events, methods=["GET"]),
@@ -512,6 +583,8 @@ class FakeBackend:
             "upload": {"max_bytes": self.max_bytes,
                        "max_duration_seconds": self.max_duration_seconds,
                        "extensions": list(EXTENSIONS)},
+            "url_ingestion": {"enabled": self.url_ingestion, "max_bytes": self.max_bytes,
+                              "max_duration_seconds": self.max_duration_seconds},
         })  # fmt: skip
 
     async def engines(self, request: Request) -> Response:
@@ -735,6 +808,105 @@ class FakeBackend:
             self.lose_replies -= 1
             return Response("Internal Server Error", status_code=500)
         return self._reply("POST", PREFIX, 202, self.job_out(self.jobs[job_id]),
+                           headers={"Location": f"{PREFIX}/{job_id}"})  # fmt: skip
+
+    @staticmethod
+    def _validate_url(url: str) -> str:
+        """The backend's `normalize_submission_url`: the canonical link, or a rejection (422)."""
+        stripped = url.strip()
+        if not 1 <= len(stripped) <= 2048:
+            raise _Rejected(422, "validation_error", "the url must be 1-2048 characters")
+        try:
+            parts = urlsplit(stripped)
+        except ValueError as exc:
+            raise _Rejected(422, "validation_error", f"the url is not parseable: {exc}") from exc
+        scheme = parts.scheme.lower()
+        if scheme not in ("http", "https"):
+            raise _Rejected(422, "validation_error", "the url scheme must be http or https")
+        if parts.username or parts.password:
+            raise _Rejected(422, "validation_error", "the url must not carry credentials")
+        host = parts.hostname
+        if not host:
+            raise _Rejected(422, "validation_error", "the url must have a host")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and (
+            address.is_private
+            or address.is_loopback
+            or address.is_link_local
+            or address.is_multicast
+            or address.is_reserved
+            or address.is_unspecified
+            or (
+                address.version == 4 and address in ipaddress.ip_network("100.64.0.0/10")
+            )  # fmt: skip
+        ):
+            raise _Rejected(422, "validation_error", "the url must not name a private address")
+        port = f":{parts.port}" if parts.port else ""
+        netloc = f"{host.lower()}{port}"  # the scheme and host are lowercased, the fragment dropped
+        path = parts.path or "/"
+        return f"{scheme}://{netloc}{path}" + (f"?{parts.query}" if parts.query else "")
+
+    async def from_url(self, request: Request) -> Response:
+        """`POST /from-url`: the backend downloads the link itself; mirrors the pin's checks."""
+        route = PREFIX + "/from-url"
+        if (refused := self._guard(request, route)) is not None:
+            return refused
+        if self.drop_before_store > 0:
+            self.drop_before_store -= 1
+            await request.body()
+            return Response("Bad Gateway", status_code=502)
+        body = await request.json()
+        if not isinstance(body, dict) or not isinstance(body.get("url"), str):
+            return self._error("POST", route, 422, "validation_error", "url is required")
+        unknown = set(body) - {"url", "engine", "language", "word_timestamps", "formats", "options"}
+        if unknown:
+            return self._error("POST", route, 422, "validation_error",
+                               f"unknown field(s) {sorted(unknown)}")  # fmt: skip
+        if not self.url_ingestion:
+            return self._error("POST", route, 409, "ingestion_disabled",
+                               "URL ingestion is turned off on this backend")  # fmt: skip
+        try:
+            normalized = self._validate_url(body["url"])
+        except _Rejected as exc:
+            return self._error("POST", route, exc.status, exc.code, exc.detail)
+        form: dict[str, str] = {
+            "word_timestamps": "true" if body.get("word_timestamps") else "false"
+        }
+        for name in ("engine", "language"):
+            if body.get(name) is not None:
+                form[name] = str(body[name])
+        if body.get("formats") is not None:
+            form["formats"] = ",".join(str(f) for f in body["formats"])
+        if body.get("options") is not None:
+            form["options"] = json.dumps(body["options"])
+        try:
+            accepted = self._gate(form)
+        except _Rejected as exc:
+            return self._error("POST", route, exc.status, exc.code, exc.detail)
+        fingerprint = json.dumps({**accepted, "url": normalized}, sort_keys=True,
+                                 separators=(",", ":"))  # fmt: skip
+        key = request.headers.get("idempotency-key")
+        # Count every received submission (the insert and a replayed resend alike), like the file path.
+        self.url_submissions.append({"url": body["url"].strip(), **accepted, "key": key})
+        if key is not None and key in self.keys and self.keys[key] in self.jobs:
+            job = self.jobs[self.keys[key]]
+            if job["fingerprint"] != fingerprint:
+                return self._error("POST", route, 409, "idempotency_conflict",
+                                   "this Idempotency-Key was already used for a different request")  # fmt: skip
+            self._tick(job)
+            return self._reply("POST", route, 200, self.job_out(job),
+                               headers={"Idempotent-Replayed": "true",
+                                        "Location": f"{PREFIX}/{job['id']}"})  # fmt: skip
+        job_id = self._insert(filename=None, content_type=None, size=None, sha256=None,
+                               url=body["url"].strip()[:2048], key=key, fingerprint=fingerprint,
+                               **accepted)  # fmt: skip
+        if self.lose_replies > 0:
+            self.lose_replies -= 1
+            return Response("Internal Server Error", status_code=500)
+        return self._reply("POST", route, 202, self.job_out(self.jobs[job_id]),
                            headers={"Location": f"{PREFIX}/{job_id}"})  # fmt: skip
 
     async def job(self, request: Request) -> Response:

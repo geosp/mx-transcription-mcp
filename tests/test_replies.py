@@ -48,10 +48,11 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
             "engines",
             "server",
         },
-        set(),
+        {"url_ingestion"},
     ),  # fmt: skip
     r.Readiness: ({"status", "checks"}, set()),
     r.UploadLimitsView: ({"max_bytes", "max_duration_seconds", "extensions"}, set()),
+    r.UrlIngestionView: ({"enabled", "max_bytes", "max_duration_seconds"}, set()),
     r.EngineView: (
         {
             "name",
@@ -117,6 +118,10 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
         set(),
     ),  # fmt: skip
     r.SubmitRequest: ({"engine", "language", "word_timestamps", "formats", "options"}, set()),
+    r.TranscribeUrlReply: (
+        REPLIED | FULL_JOB_ALWAYS | {"reused", "replayed", "waited_out"},
+        FULL_JOB_WHEN | {"resubmitted_after"},
+    ),  # fmt: skip
     # Flat over both branches: a known job's keys are optional here and required by the
     # schema's `if status is a job status` clause.
     r.GetWorkStatusReply: (
@@ -129,10 +134,10 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
     ),
     r.CompactJob: (JOB_ALWAYS, {"error", "detected_language"}),
     r.FullJob: (FULL_JOB_ALWAYS, FULL_JOB_WHEN),
-    r.JobSource: ({"filename", "size_bytes", "duration_seconds"}, set()),
+    r.JobSource: ({"filename", "size_bytes", "duration_seconds"}, {"url"}),
     r.FullJobSource: (
         {"filename", "size_bytes", "duration_seconds", "sha256", "has_video"},
-        set(),
+        {"url"},
     ),
     r.JobErrorView: ({"code", "message"}, set()),
     r.ProgressDetail: (set(), {"processed_seconds", "total_seconds"}),
@@ -142,7 +147,7 @@ AUDIT: dict[type[BaseModel], tuple[set[str], set[str]]] = {
         {"time_range", "next_cursor"} | SEGMENTS | TEXT,
     ),
     r.TranscriptSummary: ({"ref", "source"}, {"engine", "warning_count"} | RESULT_WHEN),
-    r.TranscriptSource: ({"filename", "duration_seconds", "has_video"}, set()),
+    r.TranscriptSource: ({"filename", "duration_seconds", "has_video"}, {"url"}),
     r.TimeRange: ({"start_seconds", "end_seconds"}, set()),
     r.SegmentOut: ({"index", "start_seconds", "end_seconds", "text"}, {"speaker", "words"}),
     r.WordOut: ({"text", "start_seconds", "end_seconds"}, {"probability"}),
@@ -214,7 +219,7 @@ def test_keys_match_the_audit(model: type[BaseModel]) -> None:
 def test_the_audit_covers_every_public_model() -> None:
     public = {m for m in every_model() if not m.__name__.startswith("_")}
     assert public == set(AUDIT)
-    assert len(REPLY_MODELS) == 12  # ten tools, two of them with a shape per transport
+    assert len(REPLY_MODELS) == 13  # eleven tools, two of them with a shape per transport
 
 
 @pytest.mark.parametrize("model", every_model(), ids=lambda m: m.__name__)
@@ -314,7 +319,14 @@ def test_advertised_schemas_are_self_contained_and_open(model: type[BaseModel]) 
         for name, f in model.model_fields.items()
         if not f.is_required() and {"type": "null"} in schema["properties"][name].get("anyOf", [])
     ]
-    assert set(absent_and_null) <= {"char_start", "char_end", "start_seconds", "end_seconds"}
+    # An open time bound is null; url_ingestion is null on a backend that can't take links at all.
+    assert set(absent_and_null) <= {
+        "char_start",
+        "char_end",
+        "start_seconds",
+        "end_seconds",
+        "url_ingestion",
+    }
 
 
 def segment(i: int) -> dict[str, Any]:

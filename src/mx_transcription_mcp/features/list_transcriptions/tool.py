@@ -15,6 +15,8 @@ from ...service import ServiceContext
 from ...tasks.status import LIST_MAX
 from ...tasks.status import list_transcriptions as listing
 
+LINK_MAX = 80  # how long a link shown in a list line gets before it's cut with …
+
 
 def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
     @context.tool(
@@ -45,7 +47,12 @@ def register_tool(mcp: FastMCP, context: ServiceContext) -> None:
                 result = await listing(api, limit=limit, offset=offset, status=status)
             lines = [f"{len(result['items'])} of {result['total']} transcription(s)."]
             for item in result["items"]:
-                lines.append(f"{item['ref']}: {item['status']} ({item['source']['filename']})")
+                source = item["source"]
+                name = source["filename"]
+                if name is None:
+                    link = source.get("url") or "?"
+                    name = link if len(link) <= LINK_MAX else link[: LINK_MAX - 1] + "…"
+                lines.append(f"{item['ref']}: {item['status']} ({name})")
             if result["next_offset"] is not None:
                 next_action = f"Call list_transcriptions(offset={result['next_offset']}) for more."
             else:

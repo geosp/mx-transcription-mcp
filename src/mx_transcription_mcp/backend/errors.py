@@ -40,6 +40,7 @@ CODE_CATEGORIES: dict[str, Category] = {
     "job_active": Category.CONFLICT,
     "idempotency_conflict": Category.CONFLICT,
     "config_conflict": Category.CONFLICT,
+    "ingestion_disabled": Category.CONFLICT,
     "engine_disabled": Category.ENGINE_DISABLED,
     "engine_unavailable": Category.ENGINE_UNAVAILABLE,
     "payload_too_large": Category.TOO_LARGE,

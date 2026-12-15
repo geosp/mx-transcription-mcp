@@ -37,6 +37,7 @@ TOOL_SCOPES: dict[str, Scope] = {
     "get_artifact": "read",
     "check_upload": "read",
     "transcribe_media": "write",
+    "transcribe_url": "write",
     "cancel_transcription": "write",
     "delete_transcription": "delete",
     "configure_engines": "admin",

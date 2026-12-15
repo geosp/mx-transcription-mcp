@@ -78,9 +78,14 @@ CODE_ACTIONS: dict[str, str] = {
     ),
     "idempotency_conflict": (
         "The backend holds a different request under this request's key, which shouldn't "
-        "happen; call transcribe_media again with resubmit=true, and tell the operator."
+        "happen; call transcribe_media or transcribe_url again with resubmit=true, and tell "
+        "the operator."
     ),
     "config_conflict": "Someone changed the engine configuration at the same time; call again.",
+    "ingestion_disabled": (
+        "This backend has link ingestion turned off. Download the media and use "
+        "transcribe_media with the file; nothing was stored."
+    ),
     "forbidden": (
         "The backend refused the admin operation: the operator must set "
         "MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY to a backend admin key."
@@ -91,8 +96,8 @@ CODE_ACTIONS: dict[str, str] = {
 SERVER_ERROR = "server_error"
 SERVER_ERROR_ACTION = (
     "This is a server fault, not a problem with the request. Try once more; if it fails again, "
-    "report it to the operator. After transcribe_media or cancel_transcription, check "
-    "list_transcriptions or get_work_status before retrying."
+    "report it to the operator. After transcribe_media, transcribe_url or cancel_transcription, "
+    "check list_transcriptions or get_work_status before retrying."
 )
 
 

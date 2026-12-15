@@ -42,8 +42,9 @@ summarize, search or analyse transcripts; read the text and do that yourself.
 1. describe_backend() shows the engines (state, model, languages, word timestamps, options),
    the artifact formats and the upload limits. Check it before choosing a language or options.
 2. transcribe_media(...) checks the request against the engine's live capabilities, gets the
-   file to the backend and submits it. Calling it again with the same file and settings
-   returns the same job, never a second one, so it is safe after a timeout or lost reply.
+   file to the backend and submits it. A link the backend downloads (a video URL) goes to
+   transcribe_url(...) instead: same checks and the same idempotency, so a repeat returns the
+   same job and never a second one, safe after a timeout or lost reply.
 3. get_work_status(ref, wait_s=60) follows a transcription:<id> ref and waits up to 60 s.
    Refs are backend ids and stay valid across sessions; list_transcriptions finds them.
 4. get_transcript(ref) gives a summary plus one bounded piece: segments with timestamps, a
@@ -56,15 +57,17 @@ transcriptions.
 """
 
 STDIO_FILES = """\
-Files: transcribe_media takes an absolute path inside the server's file roots; get_artifact
-saves into the server's output folder and returns the path.
+Files: transcribe_media takes an absolute path inside the server's file roots, never a link;
+a link goes to transcribe_url. get_artifact saves into the server's output folder and returns
+the path.
 """
 
 HTTP_FILES = """\
 Files: transcribe_media takes file_names and returns a short-lived upload link: give it to the
 user to open in a browser, or upload with the curl command shown (never ask for the server's
-token). Then check_upload(upload_id, wait_s=60) gives each file's transcription ref.
-get_artifact returns a short-lived download link instead of saving a file.
+token). Then check_upload(upload_id, wait_s=60) gives each file's transcription ref. A link to
+media the backend should fetch goes to transcribe_url, not to an upload link. get_artifact
+returns a short-lived download link instead of saving a file.
 """
 
 INSTRUCTIONS = INTRODUCTION + STDIO_FILES
@@ -99,12 +102,13 @@ class MxtMCPServer(BaseMCPServer):
             f"{self.service_description}\n\n"
             "This server's tools are hidden until searched. To use them: call "
             "get_instructions for the workflow and file rules, then search_tools with a "
-            "description of the task (for example 'transcribe audio file', 'read transcript', "
-            "'download subtitles'), then call_tool with the tool's name and arguments.\n\n"
+            "description of the task (for example 'transcribe audio file', "
+            "'transcribe a video link', 'read transcript', 'download subtitles'), then "
+            "call_tool with the tool's name and arguments.\n\n"
             "Rules that always apply: transcripts come back in bounded pieces, so follow "
             "next_cursor instead of asking for everything at once; and calling transcribe_media "
-            "again with the same file and settings returns the same job, so retry it rather "
-            "than starting over."
+            "or transcribe_url again with the same input and settings returns the same job, so "
+            "retry it rather than starting over."
         )
 
     @property

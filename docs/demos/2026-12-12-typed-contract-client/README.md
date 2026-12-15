@@ -12,12 +12,14 @@ and it checks `isError` before `error.code`. One run:
 2. submits a file that transcribes and one that can't be decoded: a path over stdio, an upload
    link and `check_upload` over HTTP;
 3. waits with `get_work_status` and lists jobs with `list_transcriptions`;
-4. reads every piece of the transcript by cursor, in segments mode and in text mode;
-5. gets the SRT file and checks its size and SHA-256: a saved file over stdio, a download link
+4. with `--link`: hands a media URL to `transcribe_url`, waits for the download and the job,
+   reads its segments, and submits the same link again, checking the same job comes back;
+5. reads every piece of the transcript by cursor, in segments mode and in text mode;
+6. gets the SRT file and checks its size and SHA-256: a saved file over stdio, a download link
    over HTTP;
-6. reads the failed job, which is a successful reply holding the job's `error.code`;
-7. asks for the failed job's transcript and gets a coded error, `not_ready`;
-8. submits a third job and cancels it at once with `cancel_transcription`. When
+7. reads the failed job, which is a successful reply holding the job's `error.code`;
+8. asks for the failed job's transcript and gets a coded error, `not_ready`;
+9. submits a third job and cancels it at once with `cancel_transcription`. When
    `describe_backend` says the server offers them, it deletes that job with
    `delete_transcription`, and calls `configure_engines` with the default engine already in use,
    which changes nothing.
@@ -34,6 +36,7 @@ run.
 | `--mode eager\|dynamic` | stdio: the started server's mode; http: the mode the server must be in |
 | `--url` | http: the MCP endpoint, such as `http://127.0.0.1:8331/mcp` |
 | `--media`, `--broken-media` | a short file that transcribes, and one that starts like media but can't be decoded |
+| `--link` | a public media URL for the backend to download; without it the Link step is skipped |
 | `--wait-limit-s` | how long to wait for each job or upload (default 900) |
 
 Secrets come only from the environment: over stdio the server reads
@@ -64,6 +67,9 @@ modes, and writes one record to commit.
    ```bash
    export MXT_DEMO_MEDIA=/tmp/mxt-media
    export MX_TRANSCRIPTION_MCP_ENABLE_DELETE_TOOLS=true MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS=true
+   # A public media URL for the Link step, with no access token in it: every client of the
+   # server sees the link a run submits, and the committed record shows it.
+   export MXT_DEMO_LINK=https://example.org/talk.ogg  # replace with a public media URL
    ```
 
 3. Run the client four times, from the repository root. The record starts from the template
@@ -73,7 +79,8 @@ modes, and writes one record to commit.
    set -o pipefail  # a failed run fails its pipeline, not only sed
    DEMO=docs/demos/2026-12-12-typed-contract-client
    REC=$DEMO/$(date +%F)-live-run.md
-   FILES=(--media "$MXT_DEMO_MEDIA/mercado.wav" --broken-media "$MXT_DEMO_MEDIA/broken.mp4")
+   FILES=(--media "$MXT_DEMO_MEDIA/mercado.wav" --broken-media "$MXT_DEMO_MEDIA/broken.mp4"
+          --link "$MXT_DEMO_LINK")
    {
      echo "# Contract client: live run, $(date +%F)"
      echo

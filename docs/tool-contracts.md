@@ -188,6 +188,28 @@ It serves `Range` requests. Compare the bytes with
 `size_bytes` and `sha256`. Links live in the server's memory: a restart ends the open ones, and a
 new call makes a new link.
 
+## Links
+
+Here a *link* is a media URL `transcribe_url` hands to the backend, which fetches it; this
+server never opens it. Don't confuse these with the upload and download links above, which the
+server does make and serve.
+
+- A URL job's `source` carries its `url`. Until the download lands, `filename`, `content_type`,
+  `size_bytes` and `sha256` are `null`, the stage is `downloading` and `duration_seconds` and
+  `has_video` are `null`; a complete URL job has the file name its fetcher gave the download.
+  A file job has no `url` key at all. Read them as the schema says (`string | null`), never as
+  "a job always has a file name".
+- Calling `transcribe_url` again with the same link and settings returns the same job
+  (`reused` or `replayed`), never a second one, as with a file. The reuse scan matches the
+  link exactly as given; a different spelling is a different job.
+- A URL job fails with the backend codes `media_unavailable` (the link could not be fetched)
+  or `media_too_large`; the failure's `details.next_action` is worded for a link and names
+  `transcribe_url` for a retry. A backend without URL ingestion, or with it turned off, is
+  refused before anything is sent (`backend_incompatible`, or `conflict` with the backend code
+  `ingestion_disabled`).
+- Everyone using the server sees every transcription, so a link shown by `list_transcriptions`
+  or a job reply is visible to every client of it.
+
 ## Cursors and bounds
 
 `get_transcript` returns one bounded piece and, while more is left, `next_cursor`. Pass it as
@@ -393,6 +415,40 @@ against its tool's schema and reply model.
   "status": "queued",
   "updated_at": "2026-12-12T10:00:00Z",
   "uploads": 1,
+  "waited_out": false,
+  "word_timestamps": false
+}
+```
+
+</details>
+
+<details><summary>transcribe_url · stdio and HTTP: a new link job</summary>
+
+<!-- reply: TranscribeUrlReply -->
+```json
+{
+  "cancel_requested": false,
+  "created_at": "2026-12-14T10:00:00Z",
+  "engine": "faster-whisper",
+  "formats": ["json", "txt", "srt", "vtt"],
+  "language": "auto",
+  "message": "transcription:00000000000000000000000000000001: a new transcription, running (downloading, 20%).\nNext action: Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "next_action": "Wait for it with get_work_status(ref='transcription:00000000000000000000000000000001', wait_s=60).",
+  "progress": 0.2,
+  "ref": "transcription:00000000000000000000000000000001",
+  "replayed": false,
+  "reused": false,
+  "source": {
+    "duration_seconds": null,
+    "filename": null,
+    "has_video": null,
+    "sha256": null,
+    "size_bytes": null,
+    "url": "https://example.org/talk.mp3"
+  },
+  "stage": "downloading",
+  "status": "running",
+  "updated_at": "2026-12-14T10:00:00Z",
   "waited_out": false,
   "word_timestamps": false
 }
@@ -745,6 +801,10 @@ against its tool's schema and reply model.
 | `upload.max_bytes` | integer | yes | The largest upload, in bytes |
 | `upload.max_duration_seconds` | integer \| number | yes | The longest media, in seconds |
 | `upload.extensions` | array of string | yes | The file extensions it accepts |
+| `url_ingestion` | object \| null | no | What the backend accepts as a link (null on one that can't take links at all) |
+| `url_ingestion.enabled` | boolean | yes | Whether transcribe_url can submit links |
+| `url_ingestion.max_bytes` | integer | yes | The largest file the backend will download |
+| `url_ingestion.max_duration_seconds` | integer \| number | yes | The longest link media, in seconds |
 | `engines` | array of object | yes | Every installed engine |
 | `engines[].name` | string | yes | The engine's name, which transcribe_media's engine takes |
 | `engines[].state` | `"disabled"` \| `"running"` \| `"unavailable"` | yes | disabled, running or unavailable |
@@ -792,19 +852,20 @@ against its tool's schema and reply model.
 | `next_action` | string | yes | What to do next |
 | `ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
 | `status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` | yes | queued, running, complete, failed or cancelled |
-| `stage` | string | yes | The step it is at; the backend documents queued, preparing, transcribing, finalizing and done |
+| `stage` | string | yes | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
 | `progress` | integer \| number | yes | The share done, 0-1 |
 | `engine` | string | yes | The engine it runs on |
 | `language` | string | yes | The requested language code, or auto to detect it |
 | `created_at` | string | yes | When it was submitted, an ISO 8601 time in UTC |
 | `error` | object | no | Why it failed, when it did |
-| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
 | `error.message` | string | yes | The backend's explanation |
-| `source` | object | yes | The uploaded file |
-| `source.filename` | string | yes | The file's name as uploaded |
-| `source.size_bytes` | integer | yes | Its size in bytes |
+| `source` | object | yes | The job's source: an uploaded file, or a link |
+| `source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
 | `source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
-| `source.sha256` | string | yes | SHA-256 of the file's bytes |
+| `source.url` | string | no | The link the job was made from; absent for an uploaded file |
+| `source.sha256` | string \| null | yes | SHA-256 of the file's bytes; null for a link whose download hasn't landed |
 | `source.has_video` | boolean \| null | yes | Whether the file has video; null until known |
 | `word_timestamps` | boolean | yes | Whether each word is timed |
 | `formats` | array of string | yes | The artifact formats it produces |
@@ -890,6 +951,60 @@ Branches, checked against the advertised schema:
 - When `results.<name>.status` is `"done"`: requires `ref`, `job_status`; forbids `category`, `detail`, `code`, `sha256`.
 - When `results.<name>.status` is `"failed"`: requires `category`, `detail`; forbids `ref`, `job_status`, `replayed`, `reused`, `uploads`, `resubmitted_after`, `settled`.
 
+### `transcribe_url` · stdio and HTTP
+
+`TranscribeUrlReply`: The transcription a link started, or the identical one it already has.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | string | yes | The reply as a person reads it, ending with 'Next action: …'; the same text as the reply's text block |
+| `next_action` | string | yes | What to do next |
+| `ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
+| `status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` | yes | queued, running, complete, failed or cancelled |
+| `stage` | string | yes | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
+| `progress` | integer \| number | yes | The share done, 0-1 |
+| `engine` | string | yes | The engine it runs on |
+| `language` | string | yes | The requested language code, or auto to detect it |
+| `created_at` | string | yes | When it was submitted, an ISO 8601 time in UTC |
+| `error` | object | no | Why it failed, when it did |
+| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `error.message` | string | yes | The backend's explanation |
+| `source` | object | yes | The job's source: an uploaded file, or a link |
+| `source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
+| `source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
+| `source.url` | string | no | The link the job was made from; absent for an uploaded file |
+| `source.sha256` | string \| null | yes | SHA-256 of the file's bytes; null for a link whose download hasn't landed |
+| `source.has_video` | boolean \| null | yes | Whether the file has video; null until known |
+| `word_timestamps` | boolean | yes | Whether each word is timed |
+| `formats` | array of string | yes | The artifact formats it produces |
+| `options` | object | no | The engine options it was given |
+| `progress_detail` | object | no | Seconds of media done and in all, when the backend reports them |
+| `progress_detail.processed_seconds` | integer \| number | no | Seconds of media done |
+| `progress_detail.total_seconds` | integer \| number | no | Seconds of media in all |
+| `cancel_requested` | boolean | yes | Whether a cancellation was asked for |
+| `updated_at` | string | yes | When it last changed, an ISO 8601 time in UTC |
+| `completed_at` | string | no | When it reached a final status, an ISO 8601 time in UTC |
+| `result` | object | no | The transcript's summary, once complete (a backend may omit it) |
+| `result.language` | string | no | The transcript's language code |
+| `result.language_source` | string | no | How the language was chosen, e.g. requested or detected |
+| `result.language_probability` | integer \| number | no | The detector's confidence, 0-1, when it detected the language |
+| `result.duration_seconds` | integer \| number | no | The audio's length in seconds |
+| `result.segment_count` | integer | no | Segments in the transcript |
+| `result.word_count` | integer | no | Words in the transcript |
+| `result.character_count` | integer | no | Characters in the transcript |
+| `result.model` | string | no | The engine's model |
+| `result.model_version` | string | no | The model's version |
+| `result.inference_seconds` | integer \| number | no | Seconds the engine spent transcribing |
+| `result.warnings` | array of string | no | The backend's first 5 warnings, when it gave any |
+| `result.features` | object | no | What the transcript holds, as the backend reports it, e.g. {"word_timestamps": "present"} |
+| `result.engine` | string | yes | The engine that transcribed it |
+| `result.warning_count` | integer | yes | How many warnings the backend gave |
+| `reused` | boolean | yes | An identical earlier link transcription was returned |
+| `replayed` | boolean | yes | The backend recognised the request and returned the original |
+| `waited_out` | boolean | yes | wait_s ran out before a final status |
+| `resubmitted_after` | string | no | The failed or cancelled transcription this one replaces |
+
 ### `get_work_status` · stdio and HTTP
 
 `GetWorkStatusReply`: A transcription's state, or that the backend no longer has it. A not_found or deleted reply carries only ref, status, waited_out and checked_at.
@@ -902,19 +1017,20 @@ Branches, checked against the advertised schema:
 | `status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` \| `"not_found"` \| `"deleted"` | yes | queued, running, complete, failed or cancelled; not_found when the backend has no such transcription, deleted when it was deleted while waiting |
 | `waited_out` | boolean | yes | wait_s ran out before a final status |
 | `checked_at` | string | yes | When the state was read, an ISO 8601 time in UTC |
-| `stage` | string | no | The step it is at; the backend documents queued, preparing, transcribing, finalizing and done |
+| `stage` | string | no | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
 | `progress` | integer \| number | no | The share done, 0-1 |
 | `engine` | string | no | The engine it runs on |
 | `language` | string | no | The requested language code, or auto to detect it |
 | `created_at` | string | no | When it was submitted, an ISO 8601 time in UTC |
 | `error` | object | no | Why it failed, when it did |
-| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
 | `error.message` | string | yes | The backend's explanation |
-| `source` | object | no | The uploaded file |
-| `source.filename` | string | yes | The file's name as uploaded |
-| `source.size_bytes` | integer | yes | Its size in bytes |
+| `source` | object | no | The job's source: an uploaded file, or a link |
+| `source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
 | `source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
-| `source.sha256` | string | yes | SHA-256 of the file's bytes |
+| `source.url` | string | no | The link the job was made from; absent for an uploaded file |
+| `source.sha256` | string \| null | yes | SHA-256 of the file's bytes; null for a link whose download hasn't landed |
 | `source.has_video` | boolean \| null | yes | Whether the file has video; null until known |
 | `word_timestamps` | boolean | no | Whether each word is timed |
 | `formats` | array of string | no | The artifact formats it produces |
@@ -961,18 +1077,19 @@ Branches, checked against the advertised schema:
 | `items` | array of object | yes | The transcriptions on this page |
 | `items[].ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
 | `items[].status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` | yes | queued, running, complete, failed or cancelled |
-| `items[].stage` | string | yes | The step it is at; the backend documents queued, preparing, transcribing, finalizing and done |
+| `items[].stage` | string | yes | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
 | `items[].progress` | integer \| number | yes | The share done, 0-1 |
 | `items[].engine` | string | yes | The engine it runs on |
 | `items[].language` | string | yes | The requested language code, or auto to detect it |
 | `items[].created_at` | string | yes | When it was submitted, an ISO 8601 time in UTC |
 | `items[].error` | object | no | Why it failed, when it did |
-| `items[].error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `items[].error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
 | `items[].error.message` | string | yes | The backend's explanation |
-| `items[].source` | object | yes | The uploaded file |
-| `items[].source.filename` | string | yes | The file's name as uploaded |
-| `items[].source.size_bytes` | integer | yes | Its size in bytes |
+| `items[].source` | object | yes | The job's source: an uploaded file, or a link |
+| `items[].source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `items[].source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
 | `items[].source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
+| `items[].source.url` | string | no | The link the job was made from; absent for an uploaded file |
 | `items[].detected_language` | string | no | The transcript's language, once it has one |
 
 ### `get_transcript` · stdio and HTTP
@@ -998,9 +1115,10 @@ Branches, checked against the advertised schema:
 | `summary.features` | object | no | What the transcript holds, as the backend reports it, e.g. {"word_timestamps": "present"} |
 | `summary.ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
 | `summary.source` | object | yes | The transcribed file |
-| `summary.source.filename` | string | yes | The file's name as uploaded |
+| `summary.source.filename` | string \| null | yes | The file's name as uploaded or downloaded; null if the backend gave none |
 | `summary.source.duration_seconds` | integer \| number \| null | yes | The media's length; null if unknown |
 | `summary.source.has_video` | boolean \| null | yes | Whether the file has video; null if unknown |
+| `summary.source.url` | string | no | The link the transcription was made from; absent for an uploaded file |
 | `summary.engine` | string | no | The engine that transcribed it |
 | `summary.warning_count` | integer | no | How many warnings the backend gave |
 | `mode` | `"segments"` \| `"text"` | yes | segments or text, as asked |
@@ -1079,19 +1197,20 @@ Branches, checked against the advertised schema:
 | `next_action` | string | yes | What to do next |
 | `ref` | string | yes | the transcription's ref, transcription:&lt;id&gt;, which the other tools take |
 | `status` | `"queued"` \| `"running"` \| `"complete"` \| `"failed"` \| `"cancelled"` | yes | queued, running, complete, failed or cancelled |
-| `stage` | string | yes | The step it is at; the backend documents queued, preparing, transcribing, finalizing and done |
+| `stage` | string | yes | The step it is at; the backend documents queued, downloading, preparing, transcribing, finalizing and done |
 | `progress` | integer \| number | yes | The share done, 0-1 |
 | `engine` | string | yes | The engine it runs on |
 | `language` | string | yes | The requested language code, or auto to detect it |
 | `created_at` | string | yes | When it was submitted, an ISO 8601 time in UTC |
 | `error` | object | no | Why it failed, when it did |
-| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
+| `error.code` | string | yes | The backend's failure code: media_invalid, media_too_long, media_unavailable, media_too_large, engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or internal_error (open: a newer backend may add codes) |
 | `error.message` | string | yes | The backend's explanation |
-| `source` | object | yes | The uploaded file |
-| `source.filename` | string | yes | The file's name as uploaded |
-| `source.size_bytes` | integer | yes | Its size in bytes |
+| `source` | object | yes | The job's source: an uploaded file, or a link |
+| `source.filename` | string \| null | yes | The file's name as uploaded; null for a link whose download hasn't landed |
+| `source.size_bytes` | integer \| null | yes | Its size in bytes; null for a link whose download hasn't landed |
 | `source.duration_seconds` | integer \| number \| null | yes | The media's length in seconds; null until the backend has measured it |
-| `source.sha256` | string | yes | SHA-256 of the file's bytes |
+| `source.url` | string | no | The link the job was made from; absent for an uploaded file |
+| `source.sha256` | string \| null | yes | SHA-256 of the file's bytes; null for a link whose download hasn't landed |
 | `source.has_video` | boolean \| null | yes | Whether the file has video; null until known |
 | `word_timestamps` | boolean | yes | Whether each word is timed |
 | `formats` | array of string | yes | The artifact formats it produces |
@@ -1155,7 +1274,7 @@ Branches, checked against the advertised schema:
 | `invalid` | `validation_error`, `unsupported_capability`, `unsupported_media` | Fix the request and call again; nothing was changed. |
 | `not_found` | `not_found` | Check the ref with list_transcriptions; the transcription may have been deleted. |
 | `not_ready` | `not_complete` | Wait for the transcription with get_work_status(ref, wait_s=60), then call again. |
-| `conflict` | `job_terminal`, `job_active`, `idempotency_conflict`, `config_conflict` | Read the message, then call again. |
+| `conflict` | `job_terminal`, `job_active`, `idempotency_conflict`, `config_conflict`, `ingestion_disabled` | Read the message, then call again. |
 | `engine_disabled` | `engine_disabled` | Pick an enabled engine from describe_backend, or ask the operator to enable this one. |
 | `engine_unavailable` | `engine_unavailable` | Try again later; nothing was stored. describe_backend shows when the engine is running. |
 | `too_large` | `payload_too_large` | Use a smaller file; describe_backend lists the upload limits. |
@@ -1163,7 +1282,7 @@ Branches, checked against the advertised schema:
 | `backend_unavailable` | `workflow_unavailable`, `not_ready` | Try again later; nothing was changed by this call. |
 | `backend_incompatible` | — | The operator must run mx-transcription at commit 7b50f16 or a compatible later version. |
 | `outcome_unknown` | — | Check what happened with get_work_status or list_transcriptions before trying again. |
-| `server_error` | — | This is a server fault, not a problem with the request. Try once more; if it fails again, report it to the operator. After transcribe_media or cancel_transcription, check list_transcriptions or get_work_status before retrying. |
+| `server_error` | — | This is a server fault, not a problem with the request. Try once more; if it fails again, report it to the operator. After transcribe_media, transcribe_url or cancel_transcription, check list_transcriptions or get_work_status before retrying. |
 
 A backend code with its own next action, which replaces the category's:
 
@@ -1173,8 +1292,9 @@ A backend code with its own next action, which replaces the category's:
 | `unsupported_media` | `invalid` | Send a supported audio or video file; describe_backend lists the extensions. Nothing was stored. |
 | `job_terminal` | `conflict` | Nothing to do: the transcription already finished; get_work_status shows how. |
 | `job_active` | `conflict` | It is still running: cancel it with cancel_transcription, wait until get_work_status shows it cancelled, then delete it. |
-| `idempotency_conflict` | `conflict` | The backend holds a different request under this request's key, which shouldn't happen; call transcribe_media again with resubmit=true, and tell the operator. |
+| `idempotency_conflict` | `conflict` | The backend holds a different request under this request's key, which shouldn't happen; call transcribe_media or transcribe_url again with resubmit=true, and tell the operator. |
 | `config_conflict` | `conflict` | Someone changed the engine configuration at the same time; call again. |
+| `ingestion_disabled` | `conflict` | This backend has link ingestion turned off. Download the media and use transcribe_media with the file; nothing was stored. |
 | `forbidden` | `backend_auth` | The backend refused the admin operation: the operator must set MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY to a backend admin key. |
 
 <!-- END GENERATED -->

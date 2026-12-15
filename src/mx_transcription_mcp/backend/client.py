@@ -33,6 +33,7 @@ from .models import (
     EngineOut,
     EnginesOut,
     EnginesPatch,
+    FromUrlRequest,
     Health,
     Readiness,
     SegmentPage,
@@ -50,6 +51,7 @@ ROUTES: dict[str, tuple[str, str]] = {
     "get_engine": ("GET", "/api/v1/engines/{name}"),
     "patch_engines": ("PATCH", "/api/v1/engines"),
     "submit": ("POST", "/api/v1/transcriptions"),
+    "submit_url": ("POST", "/api/v1/transcriptions/from-url"),
     "list_jobs": ("GET", "/api/v1/transcriptions"),
     "get_job": ("GET", "/api/v1/transcriptions/{job_id}"),
     "delete_job": ("DELETE", "/api/v1/transcriptions/{job_id}"),
@@ -316,6 +318,30 @@ class BackendClient:
                 content=content,
                 headers={**headers, "Idempotency-Key": key},
                 timeout=self.timeout(idle=True),
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise transport_error(write=True, sent=False) from exc
+        except httpx.TransportError as exc:
+            raise transport_error(write=True, sent=True) from exc
+        if response.status_code >= 400:
+            raise classify_response(response.status_code, _json_or_none(response), write=True)
+        job = parse_reply(TranscriptionJob, response)
+        replayed = response.headers.get("idempotent-replayed", "").lower() == "true"
+        return Submitted(job, replayed)
+
+    async def submit_url(self, key: str, body: FromUrlRequest) -> Submitted:
+        """One `from-url` submission attempt: the backend downloads the link itself.
+
+        The same key makes a resend safe, and the reply handling is `submit`'s.
+        """
+        method, url = route_url("submit_url")
+        try:
+            response = await self._http.request(
+                method,
+                url,
+                json=body.body(),
+                headers={"Idempotency-Key": key},
+                timeout=self.timeout(),
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise transport_error(write=True, sent=False) from exc

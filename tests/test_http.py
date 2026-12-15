@@ -212,6 +212,7 @@ async def test_a_wrong_token_is_refused(http_server: HttpServer) -> None:
 
 SCOPE_CASES = [
     ("reader", "transcribe_media", {"file_names": ["a.mp3"]}),
+    ("reader", "transcribe_url", {"url": "https://example.org/a.mp3"}),
     ("reader", "cancel_transcription", {"ref": "transcription:" + "a" * 32}),
     ("writer", "delete_transcription", {"ref": "transcription:" + "a" * 32,
                                         "confirm_ref": "transcription:" + "a" * 32}),
@@ -364,6 +365,15 @@ async def test_one_link_for_several_files(owner: Client[Any], fake: FakeBackend)
 @pytest.mark.parametrize("name", ["../a.mp3", "a/b.mp3", "notes.txt", 'a".mp3', ""])
 async def test_unsafe_or_unsupported_names_are_refused(owner: Client[Any], name: str) -> None:
     assert (await call_error(owner, "transcribe_media", file_names=[name])).startswith("[invalid]")
+
+
+async def test_a_link_goes_to_transcribe_url(owner: Client[Any], fake: FakeBackend) -> None:
+    for name in ("https://example.com/talk.mp4", "http://example.com/watch"):
+        text = await call_error(owner, "transcribe_media", file_names=[name])
+        assert text.startswith("[invalid]") and "transcribe_url" in text
+    text = await call_error(owner, "transcribe_media", path="https://example.com/talk.mp4")
+    assert text.startswith("[invalid]") and "transcribe_url" in text and "file_names" not in text
+    assert fake.writes() == []
 
 
 async def test_requests_are_checked_before_a_link_is_made(
@@ -603,6 +613,7 @@ async def test_every_tool_over_http(owner: Client[Any], fake: FakeBackend) -> No
     assert listed == (DISCOVERY_TOOLS if discovery_mode() == "dynamic" else set(TOOL_SCOPES))
     seen: dict[str, dict[str, Any]] = {}
     seen["describe_backend"] = await call(owner, "describe_backend")
+    seen["transcribe_url"] = await call(owner, "transcribe_url", url="https://example.org/talk.mp3")
     link = await link_for(owner, "talk.mp3", language="en", word_timestamps=True)
     seen["transcribe_media"] = link
     assert put(f"{link['upload_url']}/talk.mp3", fake_audio(2)).status_code == 200

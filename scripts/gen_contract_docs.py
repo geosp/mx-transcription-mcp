@@ -49,6 +49,7 @@ TOOL_MODELS: list[tuple[str, str, type[BaseModel]]] = [
     ("transcribe_media", STDIO, r.TranscribeMediaLocalReply),
     ("transcribe_media", HTTP, r.TranscribeMediaLinkReply),
     ("check_upload", HTTP, r.CheckUploadReply),
+    ("transcribe_url", BOTH, r.TranscribeUrlReply),
     ("get_work_status", BOTH, r.GetWorkStatusReply),
     ("list_transcriptions", BOTH, r.ListTranscriptionsReply),
     ("get_transcript", BOTH, r.GetTranscriptReply),

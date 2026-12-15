@@ -13,7 +13,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 CONTRACT = Path(__file__).parent / "contract"
-PIN = "openapi.json"  # mx-transcription 7b50f16c5fb8ffc019aca9248f4473eb7cd59117
+PIN = "openapi.json"  # mx-transcription c173370c5933df82760acb7a79443ff6b9f8ac4c
 
 
 @cache

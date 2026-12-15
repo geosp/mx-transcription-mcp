@@ -1,5 +1,5 @@
 """Backend request and reply models: the subset of the contract pin this server uses
-(`tests/contract/openapi.json`, mx-transcription 7b50f16).
+(`tests/contract/openapi.json`, mx-transcription c173370).
 
 Reply models ignore unknown fields, so a newer backend's additions don't break the client, but
 every field the pin requires is required here, so a reply that drops one is
@@ -52,6 +52,12 @@ class UploadLimits(_Reply):
     extensions: list[str]
 
 
+class UrlIngestion(_Reply):
+    enabled: bool
+    max_bytes: int
+    max_duration_seconds: float
+
+
 class Capabilities(_Reply):
     api_version: str
     version: str
@@ -61,6 +67,7 @@ class Capabilities(_Reply):
     default_engine: str
     artifact_formats: list[str]
     upload: UploadLimits
+    url_ingestion: UrlIngestion | None = None
 
 
 # -- Engines -------------------------------------------------------------------------------
@@ -136,12 +143,13 @@ class JobLinks(_Reply):
 
 
 class Source(_Reply):
-    filename: str
+    filename: str | None
     content_type: str | None
-    size_bytes: int
-    sha256: str
+    size_bytes: int | None
+    sha256: str | None
     duration_seconds: float | None
     has_video: bool | None = None
+    url: str | None = None
 
 
 class TranscriptionJob(_Reply):
@@ -262,3 +270,28 @@ class SubmitFields(_Request):
             and list(job.formats) == list(self.formats)
             and job.options == self.options
         )
+
+
+class FromUrlRequest(_Request):
+    """The JSON body of `POST /api/v1/transcriptions/from-url`: the request minus the file."""
+
+    url: str
+    engine: str | None = None
+    language: str | None = None
+    word_timestamps: bool = False
+    formats: list[str] | None = None
+    options: dict[str, Any] | None = None
+
+    @classmethod
+    def for_url(cls, fields: SubmitFields, url: str) -> FromUrlRequest:
+        return cls(
+            url=url,
+            engine=fields.engine,
+            language=fields.language,
+            word_timestamps=fields.word_timestamps,
+            formats=fields.formats,
+            options=fields.options,
+        )
+
+    def body(self) -> dict[str, Any]:
+        return self.model_dump(exclude_none=True)

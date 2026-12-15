@@ -49,8 +49,12 @@ def linked_view(target: Target, link: dict[str, Any]) -> dict[str, Any]:
 
 
 def default_name(job: TranscriptionJob, fmt: str) -> str:
-    """`<source stem>-<job id prefix>.<format>`, safe in a path and a URL."""
-    stem = job.source.filename.rsplit(".", 1)[0] or "transcript"
+    """`<source stem>-<job id prefix>.<format>`, safe in a path and a URL.
+
+    A URL job names its download, so it has a file name here too; before one lands there is none,
+    and the fallback keeps the name valid (D3, 2.1).
+    """
+    stem = (job.source.filename or "").rsplit(".", 1)[0] or "transcript"
     return f"{url_safe_name(stem)[:80]}-{job.id[:8]}.{fmt}"
 
 

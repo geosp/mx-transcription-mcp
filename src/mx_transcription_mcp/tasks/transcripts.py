@@ -107,13 +107,16 @@ def require_complete(job: TranscriptionJob) -> None:
 
 def summary(job: TranscriptionJob) -> dict[str, Any]:
     result = result_summary(job) or {}
+    source: dict[str, Any] = {
+        "filename": job.source.filename,
+        "duration_seconds": job.source.duration_seconds,
+        "has_video": job.source.has_video,
+    }
+    if job.source.url is not None:
+        source["url"] = job.source.url
     return {
         "ref": refs.make(job.id),
-        "source": {
-            "filename": job.source.filename,
-            "duration_seconds": job.source.duration_seconds,
-            "has_video": job.source.has_video,
-        },
+        "source": source,
         **result,
     }
 

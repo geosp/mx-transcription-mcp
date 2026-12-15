@@ -173,19 +173,28 @@ def _keys(model: type[BaseModel], *, required: bool) -> list[str]:
 
 
 class JobSource(_Model):
-    """The uploaded file, as the backend stored it."""
+    """What the backend stored: an uploaded file, or a link whose download may not have landed."""
 
-    filename: str = Field(description="The file's name as uploaded")
-    size_bytes: int = Field(description="Its size in bytes")
+    filename: str | None = Field(
+        description="The file's name as uploaded; null for a link whose download hasn't landed"
+    )
+    size_bytes: int | None = Field(
+        description="Its size in bytes; null for a link whose download hasn't landed"
+    )
     duration_seconds: Number | None = Field(
         description="The media's length in seconds; null until the backend has measured it"
+    )
+    url: str | Absent = Field(
+        None, description="The link the job was made from; absent for an uploaded file"
     )
 
 
 class FullJobSource(JobSource):
-    """The uploaded file, as the backend stored it."""
+    """What the backend stored: an uploaded file, or a link whose download may not have landed."""
 
-    sha256: str = Field(description="SHA-256 of the file's bytes")
+    sha256: str | None = Field(
+        description="SHA-256 of the file's bytes; null for a link whose download hasn't landed"
+    )
     has_video: bool | None = Field(description="Whether the file has video; null until known")
 
 
@@ -194,9 +203,9 @@ class JobErrorView(_Model):
 
     code: str = Field(
         description="The backend's failure code: media_invalid, media_too_long, "
-        "engine_rejected, engine_unavailable, engine_timeout, engine_invalid_response, "
-        "transcript_invalid, workflow_lost or internal_error (open: a newer backend may add "
-        "codes)"
+        "media_unavailable, media_too_large, engine_rejected, engine_unavailable, "
+        "engine_timeout, engine_invalid_response, transcript_invalid, workflow_lost or "
+        "internal_error (open: a newer backend may add codes)"
     )
     message: str = Field(description="The backend's explanation")
 
@@ -247,8 +256,8 @@ class _JobFields(_Model):
     ref: str = Field(description=REF)
     status: JobStatus = Field(description="queued, running, complete, failed or cancelled")
     stage: str = Field(
-        description="The step it is at; the backend documents queued, preparing, transcribing, "
-        "finalizing and done"
+        description="The step it is at; the backend documents queued, downloading, preparing, "
+        "transcribing, finalizing and done"
     )
     progress: Number = Field(description="The share done, 0-1")
     engine: str = Field(description="The engine it runs on")
@@ -260,7 +269,7 @@ class _JobFields(_Model):
 class CompactJob(_JobFields):
     """A transcription in a list."""
 
-    source: JobSource = Field(description="The uploaded file")
+    source: JobSource = Field(description="The job's source: an uploaded file, or a link")
     detected_language: str | Absent = Field(
         None, description="The transcript's language, once it has one"
     )
@@ -269,7 +278,7 @@ class CompactJob(_JobFields):
 class FullJob(_JobFields):
     """A transcription."""
 
-    source: FullJobSource = Field(description="The uploaded file")
+    source: FullJobSource = Field(description="The job's source: an uploaded file, or a link")
     word_timestamps: bool = Field(description="Whether each word is timed")
     formats: list[str] = Field(description="The artifact formats it produces")
     options: dict[str, Any] | Absent = Field(None, description="The engine options it was given")
@@ -302,6 +311,14 @@ class UploadLimitsView(_Model):
     max_bytes: int = Field(description="The largest upload, in bytes")
     max_duration_seconds: Number = Field(description="The longest media, in seconds")
     extensions: list[str] = Field(description="The file extensions it accepts")
+
+
+class UrlIngestionView(_Model):
+    """What the backend accepts as a link; null on a backend that can't take links at all."""
+
+    enabled: bool = Field(description="Whether transcribe_url can submit links")
+    max_bytes: int = Field(description="The largest file the backend will download")
+    max_duration_seconds: Number = Field(description="The longest link media, in seconds")
 
 
 class OptionSpecView(_Model):
@@ -380,6 +397,10 @@ class DescribeBackendReply(_Replied):
     enabled_engines: list[str] = Field(description="The engines a submission may name")
     artifact_formats: list[str] = Field(description="The formats get_artifact can return")
     upload: UploadLimitsView = Field(description="The upload limits")
+    url_ingestion: UrlIngestionView | None = Field(
+        None,
+        description="What the backend accepts as a link (null on one that can't take links at all)",
+    )
     engines: list[EngineView] = Field(description="Every installed engine")
     server: ServerInfo = Field(description="This server's settings")
 
@@ -425,6 +446,22 @@ class TranscribeMediaLinkReply(_Replied):
     max_bytes: int = Field(description="The largest file the backend accepts, in bytes")
     curl: list[str] = Field(description="A curl command per file, for a shell")
     request: SubmitRequest = Field(description="The settings each file is submitted with")
+
+
+# -- transcribe_url --------------------------------------------------------------------------
+
+
+class TranscribeUrlReply(FullJob, _Replied):
+    """The transcription a link started, or the identical one it already has."""
+
+    reused: bool = Field(description="An identical earlier link transcription was returned")
+    replayed: bool = Field(
+        description="The backend recognised the request and returned the original"
+    )
+    waited_out: bool = Field(description="wait_s ran out before a final status")
+    resubmitted_after: str | Absent = Field(
+        None, description="The failed or cancelled transcription this one replaces"
+    )
 
 
 # -- get_work_status -------------------------------------------------------------------------
@@ -493,11 +530,16 @@ class ListTranscriptionsReply(_Replied):
 
 
 class TranscriptSource(_Model):
-    """The transcribed file."""
+    """The transcribed source: an uploaded file, or a link whose download landed."""
 
-    filename: str = Field(description="The file's name as uploaded")
+    filename: str | None = Field(
+        description="The file's name as uploaded or downloaded; null if the backend gave none"
+    )
     duration_seconds: Number | None = Field(description="The media's length; null if unknown")
     has_video: bool | None = Field(description="Whether the file has video; null if unknown")
+    url: str | Absent = Field(
+        None, description="The link the transcription was made from; absent for an uploaded file"
+    )
 
 
 class TranscriptSummary(_ResultFields):

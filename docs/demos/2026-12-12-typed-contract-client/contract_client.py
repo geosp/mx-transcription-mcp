@@ -15,7 +15,8 @@ tools programmatically") and this server's contract (`docs/tool-contracts.md`):
 
 It submits a file and a broken one (with `resubmit`, so a job an earlier run left failed is
 replaced), waits for both, lists jobs, and reads every piece of the transcript in both modes by
-cursor. Then it gets an SRT artifact, reads the failed job as a successful reply, and triggers a
+cursor. With `--link <url>` it also hands that link to `transcribe_url`, waits, reads the
+transcript, and checks that the same link submitted again returns the same job. Then it gets an SRT artifact, reads the failed job as a successful reply, and triggers a
 coded error (a failed job has no transcript: `not_ready`). Last, it submits a third job and
 cancels it at once; when the server offers them, it deletes that job and calls
 `configure_engines` with the default engine in use at that moment, which changes nothing. A
@@ -26,7 +27,8 @@ exits non-zero if any check fails; a call that gets no answer in `CALL_TIMEOUT_S
     # environment (MX_TRANSCRIPTION_MCP_BACKEND_URL, MX_TRANSCRIPTION_MCP_BACKEND_API_KEY and,
     # with MX_TRANSCRIPTION_MCP_ENABLE_ADMIN_TOOLS, MX_TRANSCRIPTION_MCP_BACKEND_ADMIN_KEY)
     uv run python docs/demos/2026-12-12-typed-contract-client/contract_client.py \\
-        --transport stdio --mode dynamic --media talk.mp3 --broken-media broken.mp4
+        --transport stdio --mode dynamic --media talk.mp3 --broken-media broken.mp4 \
+        --link https://example.org/talk.mp3
 
     # Streamable HTTP: a running server; the bearer token comes from MXT_MCP_TOKEN
     uv run python docs/demos/2026-12-12-typed-contract-client/contract_client.py \\
@@ -61,8 +63,8 @@ from fastmcp.client.transports import StdioTransport
 ROOT = Path(__file__).resolve().parents[3]
 DISCOVERY_TOOLS = frozenset({"search_tools", "call_tool", "get_instructions"})
 TOOLS = (
-    "describe_backend", "transcribe_media", "get_work_status", "list_transcriptions",
-    "get_transcript", "get_artifact", "cancel_transcription",
+    "describe_backend", "transcribe_media", "transcribe_url", "get_work_status",
+    "list_transcriptions", "get_transcript", "get_artifact", "cancel_transcription",
 )  # fmt: skip
 HTTP_TOOLS = (*TOOLS, "check_upload")
 # The tools an operator turns on, each with the `describe_backend` flag that says it is on.
@@ -313,6 +315,25 @@ async def read_text(mcp: ContractClient, ref: str) -> None:
                      f"of at most {CHARS_PER_PIECE} with no gap or overlap")  # fmt: skip
 
 
+async def submit_link(mcp: ContractClient, url: str, limit_s: float) -> None:
+    """The link's job: submit it, wait for it, read it, and submit it again as the same request."""
+    mcp.record.out(f"- link: {url}")
+    job = await mcp.call("transcribe_url", url=url, resubmit=True)
+    mcp.record.out(f"- transcribe_url: {job['ref']}, {job['status']}, reused {job['reused']}, "
+                   f"replayed {job['replayed']}")  # fmt: skip
+    ref = job["ref"]
+    done = await wait(mcp, ref, limit_s)
+    mcp.record.check(done["status"] == "complete", f"{ref} (from a link) is {done['status']}")
+    if done["status"] == "complete":
+        await read_segments(mcp, ref)
+    again = await mcp.call("transcribe_url", url=url)
+    how = "reused" if again["reused"] else "replayed" if again["replayed"] else "a new job"
+    mcp.record.check(
+        again["ref"] == ref and earlier(again),
+        f"transcribe_url with the same link again: the same ref, {how}",
+    )
+
+
 async def artifact(mcp: ContractClient, ref: str, http: bool) -> None:
     if http:
         linked = await mcp.call("get_artifact", ref=ref, format="srt")
@@ -417,6 +438,12 @@ async def lifecycle(mcp: ContractClient, args: argparse.Namespace) -> None:
                  f"list_transcriptions: {len(listed['items'])} of {listed['total']}, next "
                  f"offset {listed['next_offset']}")  # fmt: skip
 
+    record.out("\n## Link\n")
+    if args.link:
+        await submit_link(mcp, args.link, args.wait_limit_s)
+    else:
+        record.out("- no --link given: the link step is skipped")
+
     record.out("\n## Read every piece by cursor\n")
     await read_segments(mcp, ref)
     await read_text(mcp, ref)
@@ -500,6 +527,8 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--media", type=Path, required=True, help="a short audio or video file")
     parser.add_argument("--broken-media", type=Path, required=True,
                         help="a file that starts like media but can't be decoded")  # fmt: skip
+    parser.add_argument("--link", help="a public media URL for the backend to download "
+                        "(the Link step is skipped without it)")  # fmt: skip
     parser.add_argument("--wait-limit-s", type=float, default=900.0,
                         help="how long to wait for each job or upload")  # fmt: skip
     args = parser.parse_args(argv)
